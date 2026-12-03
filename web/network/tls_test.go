@@ -160,3 +160,42 @@ func TestTLSConfigWithoutDomainServesEveryone(t *testing.T) {
 		t.Error("no domain was configured, so no SNI callback should be installed")
 	}
 }
+
+// Clients send no SNI when they connect by IP, so with the domain set to the
+// server's address every handshake was refused.
+func TestTLSConfigServesAnIPDomain(t *testing.T) {
+	for _, domain := range []string{"192.0.2.1", "2001:db8::1", "[2001:db8::1]"} {
+		config := NewTLSConfig(testCertificate(t, "panel.example.com"), domain)
+
+		if err, certificates := handshake(t, config, ""); err != nil || certificates == 0 {
+			t.Errorf("domain %q: handshake without SNI failed: %v", domain, err)
+		}
+		if err, _ := handshake(t, config, "scanner.example.net"); err == nil {
+			t.Errorf("domain %q: handshake with a foreign SNI succeeded, want it rejected", domain)
+		}
+	}
+}
+
+// Go's client never puts an IP in SNI, but some clients do: the address itself,
+// in any spelling of it, must be served too, and no other address.
+func TestTLSConfigAcceptsTheIPLiteralAsSNI(t *testing.T) {
+	tests := []struct {
+		domain, serverName string
+		ok                 bool
+	}{
+		{"192.0.2.1", "192.0.2.1", true},
+		{"2001:db8::1", "2001:db8::1", true},
+		{"2001:db8::1", "2001:DB8:0::1", true},
+		{"[2001:db8::1]", "2001:db8::1", true},
+		{"192.0.2.1", "192.0.2.2", false},
+		{"2001:db8::1", "2001:db8::2", false},
+		{"192.0.2.1", "panel.example.com", false},
+	}
+	for _, test := range tests {
+		config := NewTLSConfig(testCertificate(t, "panel.example.com"), test.domain)
+		crt, err := config.GetCertificate(&tls.ClientHelloInfo{ServerName: test.serverName})
+		if got := err == nil && crt != nil; got != test.ok {
+			t.Errorf("domain %q, SNI %q: served=%v, want %v", test.domain, test.serverName, got, test.ok)
+		}
+	}
+}
