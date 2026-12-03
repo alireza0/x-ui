@@ -2389,6 +2389,21 @@ class Inbound extends XrayCommonClass {
         return [Protocols.VMESS, Protocols.VLESS, Protocols.TROJAN, Protocols.SHADOWSOCKS, Protocols.HYSTERIA, Protocols.MASQUE].includes(this.protocol);
     }
 
+    // WireGuard picks no transport, but its UDP packets take finalmask's UDP masks.
+    canEnableUdpMask() {
+        return this.protocol === Protocols.WIREGUARD;
+    }
+
+    // The streamSettings to save. Without a transport only the socket options
+    // apply, and the UDP masks where the protocol takes them.
+    streamToJson() {
+        if (this.canEnableStream()) return this.stream.toJson();
+        const sockopt = this.stream?.sockopt?.toJson();
+        const finalmask = this.canEnableUdpMask() && this.stream?.hasFinalMask ? this.stream.finalmask.toJson() : undefined;
+        if (!sockopt && !finalmask) return undefined;
+        return { finalmask, sockopt };
+    }
+
     reset() {
         this.port = RandomUtil.randomIntRange(10000, 60000);
         this.listen = '';
@@ -3033,10 +3048,7 @@ class Inbound extends XrayCommonClass {
     }
 
     toJson() {
-        let streamSettings;
-        if (this.canEnableStream() || this.stream?.sockopt) {
-            streamSettings = this.stream.toJson();
-        }
+        const streamSettings = this.streamToJson();
         return {
             port: this.port,
             listen: this.listen,

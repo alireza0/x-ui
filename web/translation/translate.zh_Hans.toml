@@ -492,6 +492,7 @@
 "filterAllowed" = "允许的来源 IP"
 "filterBlocked" = "阻止的来源 IP"
 "filterDesc" = "只有这些来源 IP 可以连接入站：IP、CIDR 或 geoip: 列表。两个列表同时存在时，来源必须被允许且未被阻止。仅在服务端生效，不会分享给客户端。"
+"wireguardDesc" = "设置 UDP 掩码后，标准 WireGuard 客户端无法连接：客户端需要相同的掩码，例如 Xray 的 WireGuard 出站。"
 "noisePacketDesc" = "Array：以逗号分隔的字节值，例如 22,3,1"
 "content" = "内容"
 "fixed" = "固定"

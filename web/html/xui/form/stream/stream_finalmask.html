@@ -115,107 +115,7 @@
 
     <!-- UDP Masks (RAW UDP, KCP, Hysteria, XHTTP H3) -->
     <template v-if="inbound.protocol == Protocols.HYSTERIA || ['kcp', 'xhttp', 'masque'].includes(inbound.stream.network)">
-        <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.udpMasks" }}'>
-            <a-button icon="plus" type="primary" size="small"
-                @click="inbound.stream.addUdpMask([Protocols.HYSTERIA, Protocols.MASQUE].includes(inbound.protocol) ? 'salamander' : 'mkcp-legacy')"></a-button>
-        </a-form-item>
-        <template
-            v-if="inbound.stream.finalmask.udp && inbound.stream.finalmask.udp.length > 0">
-            <a-form v-for="(mask, index) in inbound.stream.finalmask.udp"
-                :key="'udp-' + index" :colon="false"
-                :label-col="{ md: {span:8} }" :wrapper-col="{ md: {span:14} }">
-                <a-divider :style="{ margin: '0' }"> {{ i18n "pages.inbounds.stream.finalmask.udpMask" }} [[ index + 1 ]]
-                    <a-icon type="delete"
-                        @click="() => inbound.stream.delUdpMask(index)"
-                        :style="{ color: 'rgb(255, 77, 79)', cursor: 'pointer' }"></a-icon>
-                </a-divider>
-                <a-form-item label='{{ i18n "pages.xray.outbound.type" }}'>
-                    <a-select v-model="mask.type"
-                        @change="(type) => mask.settings = mask._getDefaultSettings(type, {})"
-                        :dropdown-class-name="themeSwitcher.currentTheme">
-                        <a-select-option value="filter">{{ i18n "pages.inbounds.stream.finalmask.filter" }}</a-select-option>
-                        <template v-if="inbound.protocol === Protocols.HYSTERIA">
-                            <a-select-option value="salamander">Salamander (Hysteria2)</a-select-option>
-                            <a-select-option value="realm">Realm</a-select-option>
-                        </template>
-                        <template v-else>
-                            <a-select-option value="mkcp-legacy">mKCP Legacy</a-select-option>
-                            <a-select-option v-if="inbound.stream.network === 'kcp'" value="xdns">xDNS</a-select-option>
-                            <a-select-option value="xicmp">xICMP</a-select-option>
-                            <a-select-option value="header-custom">Header Custom</a-select-option>
-                            <a-select-option value="noise">Noise</a-select-option>
-                            <a-select-option value="salamander">Salamander</a-select-option>
-                            <a-select-option value="sudoku">Sudoku</a-select-option>
-                        </template>
-                    </a-select>
-                </a-form-item>
-                <a-form-item label='{{ i18n "password" }}'
-                    v-if="['salamander', 'sudoku'].includes(mask.type)">
-                    <a-input v-model.trim="mask.settings.password"
-                        placeholder='{{ i18n "pages.inbounds.stream.finalmask.obfuscationPassword" }}'></a-input>
-                </a-form-item>
-                <template v-if="mask.type === 'mkcp-legacy'">
-                    {{template "form/mkcpLegacyFields" "mask"}}
-                </template>
-                <template v-if="mask.type === 'xdns'">
-                    {{template "form/xdnsDomains" "mask"}}
-                </template>
-                <template v-if="mask.type === 'filter'">
-                    {{template "form/filterFields" "mask"}}
-                </template>
-                <template v-if="mask.type === 'header-custom'">
-                    <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.client" }}'>
-                        <a-icon type="plus" type="primary" size="small" @click="mask.settings.client.push(UdpMask.customItemForForm())" />
-                    </a-form-item>
-                    <template v-for="(c, index) in mask.settings.client" :key="index">
-                        <a-divider :style="{ margin: '0' }"> {{ i18n "pages.inbounds.stream.finalmask.client" }} [[ index + 1 ]]
-                            <a-icon type="delete"
-                                @click="() => mask.settings.client.splice(index, 1)"
-                                :style="{ color: 'rgb(255, 77, 79)', cursor: 'pointer' }"></a-icon>
-                        </a-divider>
-                        {{template "form/customItem" "c"}}
-                    </template>
-                    <a-divider :style="{ margin: '0' }"></a-divider>
-                    <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.server" }}'>
-                        <a-icon type="plus" type="primary" size="small" @click="mask.settings.server.push(UdpMask.customItemForForm())" />
-                    </a-form-item>
-                    <template v-for="(s, index) in mask.settings.server" :key="index">
-                        <a-divider :style="{ margin: '0' }"> {{ i18n "pages.inbounds.stream.finalmask.server" }} [[ index + 1 ]]
-                            <a-icon type="delete"
-                                @click="() => mask.settings.server.splice(index, 1)"
-                                :style="{ color: 'rgb(255, 77, 79)', cursor: 'pointer' }"></a-icon>
-                        </a-divider>
-                        {{template "form/customItem" "s"}}
-                    </template>
-                </template>
-                <template v-if="mask.type === 'noise'">
-                    {{template "form/noiseMask" "mask"}}
-                </template>
-                <template v-if="mask.type === 'sudoku'">
-                    <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.ascii" }}'>
-                        <a-input v-model.trim="mask.settings.ascii" placeholder='{{ i18n "pages.inbounds.stream.finalmask.ascii" }}' />
-                    </a-form-item>
-                    <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.customTable" }}'>
-                        <a-input v-model.trim="mask.settings.customTable" placeholder='{{ i18n "pages.inbounds.stream.finalmask.customTable" }}' />
-                    </a-form-item>
-                    <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.customTables" }}'>
-                        <a-input v-model.trim="mask.settings.customTables" placeholder='{{ i18n "pages.inbounds.stream.finalmask.customTables" }}' />
-                    </a-form-item>
-                    <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.paddingMin" }}'>
-                        <a-input-number v-model.number="mask.settings.paddingMin" :min="0" />
-                    </a-form-item>
-                    <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.paddingMax" }}'>
-                        <a-input-number v-model.number="mask.settings.paddingMax" :min="0" />
-                    </a-form-item>
-                </template>
-                <template v-if="mask.type === 'xicmp'">
-                    {{template "form/xicmpFields" "mask"}}
-                </template>
-                <template v-if="mask.type === 'realm'">
-                    {{template "form/realmFields" "mask"}}
-                </template>
-            </a-form>
-        </template>
+        {{template "form/streamUdpMasks"}}
     </template>
 
     <!-- QUIC Params (XHTTP H3, Hysteria) -->
@@ -312,4 +212,108 @@
         </template>
     </template>
 </a-form>
+{{end}}
+
+{{define "form/streamUdpMasks"}}
+    <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.udpMasks" }}'>
+        <a-button icon="plus" type="primary" size="small"
+            @click="inbound.stream.addUdpMask([Protocols.HYSTERIA, Protocols.MASQUE].includes(inbound.protocol) ? 'salamander' : 'mkcp-legacy')"></a-button>
+    </a-form-item>
+    <template
+        v-if="inbound.stream.finalmask.udp && inbound.stream.finalmask.udp.length > 0">
+        <a-form v-for="(mask, index) in inbound.stream.finalmask.udp"
+            :key="'udp-' + index" :colon="false"
+            :label-col="{ md: {span:8} }" :wrapper-col="{ md: {span:14} }">
+            <a-divider :style="{ margin: '0' }"> {{ i18n "pages.inbounds.stream.finalmask.udpMask" }} [[ index + 1 ]]
+                <a-icon type="delete"
+                    @click="() => inbound.stream.delUdpMask(index)"
+                    :style="{ color: 'rgb(255, 77, 79)', cursor: 'pointer' }"></a-icon>
+            </a-divider>
+            <a-form-item label='{{ i18n "pages.xray.outbound.type" }}'>
+                <a-select v-model="mask.type"
+                    @change="(type) => mask.settings = mask._getDefaultSettings(type, {})"
+                    :dropdown-class-name="themeSwitcher.currentTheme">
+                    <a-select-option value="filter">{{ i18n "pages.inbounds.stream.finalmask.filter" }}</a-select-option>
+                    <template v-if="inbound.protocol === Protocols.HYSTERIA">
+                        <a-select-option value="salamander">Salamander (Hysteria2)</a-select-option>
+                        <a-select-option value="realm">Realm</a-select-option>
+                    </template>
+                    <template v-else>
+                        <a-select-option value="mkcp-legacy">mKCP Legacy</a-select-option>
+                        <a-select-option v-if="inbound.stream.network === 'kcp'" value="xdns">xDNS</a-select-option>
+                        <a-select-option value="xicmp">xICMP</a-select-option>
+                        <a-select-option value="header-custom">Header Custom</a-select-option>
+                        <a-select-option value="noise">Noise</a-select-option>
+                        <a-select-option value="salamander">Salamander</a-select-option>
+                        <a-select-option value="sudoku">Sudoku</a-select-option>
+                    </template>
+                </a-select>
+            </a-form-item>
+            <a-form-item label='{{ i18n "password" }}'
+                v-if="['salamander', 'sudoku'].includes(mask.type)">
+                <a-input v-model.trim="mask.settings.password"
+                    placeholder='{{ i18n "pages.inbounds.stream.finalmask.obfuscationPassword" }}'></a-input>
+            </a-form-item>
+            <template v-if="mask.type === 'mkcp-legacy'">
+                {{template "form/mkcpLegacyFields" "mask"}}
+            </template>
+            <template v-if="mask.type === 'xdns'">
+                {{template "form/xdnsDomains" "mask"}}
+            </template>
+            <template v-if="mask.type === 'filter'">
+                {{template "form/filterFields" "mask"}}
+            </template>
+            <template v-if="mask.type === 'header-custom'">
+                <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.client" }}'>
+                    <a-icon type="plus" type="primary" size="small" @click="mask.settings.client.push(UdpMask.customItemForForm())" />
+                </a-form-item>
+                <template v-for="(c, index) in mask.settings.client" :key="index">
+                    <a-divider :style="{ margin: '0' }"> {{ i18n "pages.inbounds.stream.finalmask.client" }} [[ index + 1 ]]
+                        <a-icon type="delete"
+                            @click="() => mask.settings.client.splice(index, 1)"
+                            :style="{ color: 'rgb(255, 77, 79)', cursor: 'pointer' }"></a-icon>
+                    </a-divider>
+                    {{template "form/customItem" "c"}}
+                </template>
+                <a-divider :style="{ margin: '0' }"></a-divider>
+                <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.server" }}'>
+                    <a-icon type="plus" type="primary" size="small" @click="mask.settings.server.push(UdpMask.customItemForForm())" />
+                </a-form-item>
+                <template v-for="(s, index) in mask.settings.server" :key="index">
+                    <a-divider :style="{ margin: '0' }"> {{ i18n "pages.inbounds.stream.finalmask.server" }} [[ index + 1 ]]
+                        <a-icon type="delete"
+                            @click="() => mask.settings.server.splice(index, 1)"
+                            :style="{ color: 'rgb(255, 77, 79)', cursor: 'pointer' }"></a-icon>
+                    </a-divider>
+                    {{template "form/customItem" "s"}}
+                </template>
+            </template>
+            <template v-if="mask.type === 'noise'">
+                {{template "form/noiseMask" "mask"}}
+            </template>
+            <template v-if="mask.type === 'sudoku'">
+                <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.ascii" }}'>
+                    <a-input v-model.trim="mask.settings.ascii" placeholder='{{ i18n "pages.inbounds.stream.finalmask.ascii" }}' />
+                </a-form-item>
+                <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.customTable" }}'>
+                    <a-input v-model.trim="mask.settings.customTable" placeholder='{{ i18n "pages.inbounds.stream.finalmask.customTable" }}' />
+                </a-form-item>
+                <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.customTables" }}'>
+                    <a-input v-model.trim="mask.settings.customTables" placeholder='{{ i18n "pages.inbounds.stream.finalmask.customTables" }}' />
+                </a-form-item>
+                <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.paddingMin" }}'>
+                    <a-input-number v-model.number="mask.settings.paddingMin" :min="0" />
+                </a-form-item>
+                <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.paddingMax" }}'>
+                    <a-input-number v-model.number="mask.settings.paddingMax" :min="0" />
+                </a-form-item>
+            </template>
+            <template v-if="mask.type === 'xicmp'">
+                {{template "form/xicmpFields" "mask"}}
+            </template>
+            <template v-if="mask.type === 'realm'">
+                {{template "form/realmFields" "mask"}}
+            </template>
+        </a-form>
+    </template>
 {{end}}

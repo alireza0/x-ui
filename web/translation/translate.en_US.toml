@@ -492,6 +492,7 @@
 "filterAllowed" = "Allowed Source IPs"
 "filterBlocked" = "Blocked Source IPs"
 "filterDesc" = "Only these source IPs reach the inbound: IPs, CIDRs or geoip: lists. With both lists a source must be allowed and not blocked. It only acts on the server and is not shared with clients."
+"wireguardDesc" = "Standard WireGuard clients cannot connect while UDP masks are set: the client needs the same masks, as in an Xray WireGuard outbound."
 "noisePacketDesc" = "Array: comma-separated byte values, e.g. 22,3,1"
 "content" = "Content"
 "fixed" = "Fixed"

@@ -114,6 +114,15 @@
         {{template "form/streamSettings"}}
     </a-tab-pane>
 
+    <a-tab-pane v-if="inbound.canEnableUdpMask()" key="in-transmission" tab='{{ i18n "pages.inbounds.transportConfig" }}'>
+        <a-alert v-if="inbound.stream.hasFinalMask" type="info" show-icon style="margin-bottom: 10px;"
+            message='{{ i18n "pages.inbounds.stream.finalmask.wireguardDesc" }}'></a-alert>
+        <a-form :colon="false" :label-col="{ md: {span:8} }" :wrapper-col="{ md: {span:14} }">
+            {{template "form/streamUdpMasks"}}
+        </a-form>
+        {{template "form/streamSockopt"}}
+    </a-tab-pane>
+
     <a-tab-pane v-if="inbound.canEnableTls()" key="in-security" tab='{{ i18n "security" }}'>
         {{template "form/tlsSettings"}}
     </a-tab-pane>

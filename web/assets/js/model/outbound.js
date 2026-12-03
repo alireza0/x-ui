@@ -1881,6 +1881,11 @@ class Outbound extends CommonClass {
         return [Protocols.VMess, Protocols.VLESS, Protocols.Trojan, Protocols.Shadowsocks, Protocols.Hysteria, Protocols.Masque].includes(this.protocol);
     }
 
+    // WireGuard picks no transport, but its UDP packets take finalmask's UDP masks.
+    canEnableUdpMask() {
+        return this.protocol === Protocols.Wireguard;
+    }
+
     canEnableMux() {
         // Disable Mux if flow is set
         if (this.settings?.flow && this.settings.flow !== '') {
@@ -1950,8 +1955,10 @@ class Outbound extends CommonClass {
         if (this.canEnableStream()) {
             stream = this.stream.toJson();
         } else {
-            if (this.stream?.sockopt)
-                stream = { sockopt: this.stream.sockopt.toJson() };
+            // without a transport only the socket options and the UDP masks apply
+            const sockopt = this.stream?.sockopt?.toJson();
+            const finalmask = this.canEnableUdpMask() && this.stream?.hasFinalMask ? this.stream.finalmask.toJson() : undefined;
+            if (sockopt || finalmask) stream = { finalmask, sockopt };
         }
         let settingsOut = this.settings instanceof CommonClass ? this.settings.toJson() : this.settings;
         if (settingsOut && typeof settingsOut === 'object') {

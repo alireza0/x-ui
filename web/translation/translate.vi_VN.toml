@@ -492,6 +492,7 @@
 "filterAllowed" = "IP nguồn được phép"
 "filterBlocked" = "IP nguồn bị chặn"
 "filterDesc" = "Chỉ các IP nguồn này được vào inbound: IP, CIDR hoặc danh sách geoip:. Khi có cả hai danh sách, nguồn phải được phép và không bị chặn. Chỉ có tác dụng trên máy chủ và không chia sẻ cho client."
+"wireguardDesc" = "Khi có UDP mask, client WireGuard thông thường không kết nối được: client cần cùng các mask đó, như outbound WireGuard của Xray."
 "noisePacketDesc" = "Array: các giá trị byte phân tách bằng dấu phẩy, ví dụ 22,3,1"
 "content" = "Nội dung"
 "fixed" = "Cố định"

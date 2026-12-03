@@ -959,10 +959,9 @@
                     protocol: inbound.protocol,
                     settings: inbound.settings.toString(),
                 };
-                if (inbound.canEnableStream()){
-                  data.streamSettings = inbound.stream.toString();
-                } else if (inbound.stream?.sockopt) {
-                  data.streamSettings = JSON.stringify({ sockopt: inbound.stream.sockopt.toJson() }, null, 2);
+                const streamSettings = inbound.streamToJson();
+                if (streamSettings) {
+                  data.streamSettings = JSON.stringify(streamSettings, null, 2);
                 }
                 data.sniffing = inbound.sniffing.toString();
 
@@ -982,10 +981,9 @@
                     protocol: inbound.protocol,
                     settings: inbound.settings.toString(),
                 };
-                if (inbound.canEnableStream()){
-                  data.streamSettings = inbound.stream.toString();
-                } else if (inbound.stream?.sockopt) {
-                  data.streamSettings = JSON.stringify({ sockopt: inbound.stream.sockopt.toJson() }, null, 2);
+                const streamSettings = inbound.streamToJson();
+                if (streamSettings) {
+                  data.streamSettings = JSON.stringify(streamSettings, null, 2);
                 }
                 data.sniffing = inbound.sniffing.toString();
 

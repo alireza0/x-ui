@@ -421,7 +421,7 @@
 </template>
 </a-form>
 </a-tab-pane>
-<a-tab-pane v-if="outbound.canEnableStream()" key="ob-transmission" tab="{{ i18n "transmission" }}">
+<a-tab-pane v-if="outbound.canEnableStream() || outbound.canEnableUdpMask()" key="ob-transmission" tab="{{ i18n "transmission" }}">
 <a-form :colon="false" :label-col="{ md: {span:8} }" :wrapper-col="{ md: {span:14} }">
 <!-- stream settings -->
 <template v-if="outbound.canEnableStream()">
@@ -773,9 +773,9 @@
 </template>
 
 <!-- finalmask settings -->
-<template v-if="outbound.canEnableStream()">
+<template v-if="outbound.canEnableStream() || outbound.canEnableUdpMask()">
     <!-- TCP Masks (RAW, WS, HTTPUpgrade, gRPC, XHTTP) -->
-    <template v-if="['tcp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'masque', 'xdrive'].includes(outbound.stream.network)">
+    <template v-if="outbound.canEnableStream() && ['tcp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'masque', 'xdrive'].includes(outbound.stream.network)">
         <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.tcpMasks" }}'>
             <a-button icon="plus" type="primary" size="small"
                 @click="outbound.stream.addTcpMask('header-custom')"></a-button>
@@ -873,8 +873,8 @@
         </template>
     </template>
 
-    <!-- UDP Masks (RAW UDP, KCP, Hysteria, XHTTP H3) -->
-    <template v-if="['kcp', 'xhttp', 'masque'].includes(outbound.stream.network) || outbound.protocol === Protocols.Hysteria">
+    <!-- UDP Masks (RAW UDP, KCP, Hysteria, XHTTP H3, WireGuard) -->
+    <template v-if="outbound.canEnableUdpMask() || ['kcp', 'xhttp', 'masque'].includes(outbound.stream.network) || outbound.protocol === Protocols.Hysteria">
     <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.udpMasks" }}'>
     <a-button icon="plus" type="primary" size="small"
         @click="outbound.stream.addUdpMask([Protocols.Hysteria, Protocols.Masque].includes(outbound.protocol) ? 'salamander' : 'mkcp-legacy')"></a-button>
@@ -1063,7 +1063,7 @@
     </template>
 
     <!-- QUIC Params (XHTTP H3, Hysteria) -->
-    <template v-if="outbound.protocol === Protocols.Hysteria || ['xhttp', 'masque'].includes(outbound.stream.network)">
+    <template v-if="outbound.canEnableStream() && (outbound.protocol === Protocols.Hysteria || ['xhttp', 'masque'].includes(outbound.stream.network))">
         <a-divider :style="{ margin: '5px 0 0' }"></a-divider>
         <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.quicParams" }}'>
             <a-switch v-model="outbound.stream.finalmask.quicParamsEnable"></a-switch>
