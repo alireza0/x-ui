@@ -9,6 +9,8 @@ import (
 )
 
 func DomainValidatorMiddleware(domain string) gin.HandlerFunc {
+	// A domain saved as "[2001:db8::1]" must match the unbracketed host below.
+	domain = strings.TrimSuffix(strings.TrimPrefix(domain, "["), "]")
 	return func(c *gin.Context) {
 		host := c.Request.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {

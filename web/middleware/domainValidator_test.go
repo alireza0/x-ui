@@ -23,6 +23,9 @@ func TestDomainValidator(t *testing.T) {
 		// On the default port an IPv6 host has no port, only brackets.
 		{"2001:db8::1", "[2001:db8::1]", http.StatusOK},
 		{"2001:db8::1", "[2001:db8::2]", http.StatusForbidden},
+		// A domain saved with brackets is the same address.
+		{"[2001:db8::1]", "[2001:db8::1]:54321", http.StatusOK},
+		{"[2001:db8::1]", "[2001:db8::1]", http.StatusOK},
 	}
 	for _, test := range tests {
 		t.Run(test.domain+" "+test.host, func(t *testing.T) {
