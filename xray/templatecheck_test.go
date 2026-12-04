@@ -32,10 +32,6 @@ func TestCheckTemplateForCore(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "broken.lua"), []byte("function HandleRoute(\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// v26.10.21 wants an updated asset to exist already
-	if err := os.WriteFile(filepath.Join(bin, "geosite.dat"), nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
 	tests := []struct {
 		name      string
 		key       string
