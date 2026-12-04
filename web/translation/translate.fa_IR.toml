@@ -838,7 +838,7 @@
 "autoSystemDnsToGateway" = "DNS سیستم به Gateway"
 "autoSystemDnsToGatewayDesc" = "فقط لینوکس: DNS سیستم را روی آدرس Gateway رابط TUN تنظیم می‌کند. Gateway لازم است"
 "autoSystemWfpBlockLeak" = "جلوگیری از نشت (WFP)"
-"autoSystemWfpBlockLeakDesc" = "فقط ویندوز و نیازمند مسیرهای سیستم: \"dns\" فقط اجازه DNS از طریق TUN را می‌دهد (DNS لازم است)، \"misconfigtun\" نسخه IP بدون مسیر به TUN را مسدود می‌کند"
+"autoSystemWfpBlockLeakDesc" = "فقط ویندوز و نیازمند مسیرهای سیستم: این‌ها را فقط از طریق TUN اجازه می‌دهد. \"dns\" (DNS لازم است) و \"windnsclient\" برای DNS، \"all\" یا \"allexceptlan\"، \"icmp\"، \"tcp\" یا \"udp\" با پورت یا بازه مثل \"tcp/853\"، پورت تنها مثل \"53\"، و CIDR جلوی هرکدام مثل \"1.1.1.0/24:53\"؛ \"misconfigtun\" نسخه IP بدون مسیر به TUN را مسدود می‌کند"
 
 [pages.xray.metrics]
 "title" = "متریک‌ها"

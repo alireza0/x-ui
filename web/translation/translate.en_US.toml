@@ -838,7 +838,7 @@
 "autoSystemDnsToGateway" = "System DNS to Gateway"
 "autoSystemDnsToGatewayDesc" = "Linux only: points the system DNS at the TUN gateway address. Needs a gateway"
 "autoSystemWfpBlockLeak" = "Block Leaks (WFP)"
-"autoSystemWfpBlockLeakDesc" = "Windows only, needs System Routes: \"dns\" lets DNS only through the TUN (needs DNS), \"misconfigtun\" blocks the IP version that has no route to the TUN"
+"autoSystemWfpBlockLeakDesc" = "Windows only, needs System Routes: lets these through the TUN only. \"dns\" (needs DNS) and \"windnsclient\" for DNS, \"all\" or \"allexceptlan\", \"icmp\", \"tcp\" or \"udp\" with a port or range such as \"tcp/853\", ports alone such as \"53\", and a CIDR in front of any such as \"1.1.1.0/24:53\"; \"misconfigtun\" blocks the IP version that has no route to the TUN"
 
 [pages.xray.metrics]
 "title" = "Metrics"

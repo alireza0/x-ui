@@ -838,7 +838,7 @@
 "autoSystemDnsToGateway" = "Системный DNS на шлюз"
 "autoSystemDnsToGatewayDesc" = "Только Linux: направляет системный DNS на адрес шлюза TUN. Требуется шлюз"
 "autoSystemWfpBlockLeak" = "Блокировка утечек (WFP)"
-"autoSystemWfpBlockLeakDesc" = "Только Windows, нужны системные маршруты: \"dns\" пропускает DNS только через TUN (нужен DNS), \"misconfigtun\" блокирует версию IP без маршрута в TUN"
+"autoSystemWfpBlockLeakDesc" = "Только Windows, нужны системные маршруты: пускает это только через TUN. \"dns\" (нужен DNS) и \"windnsclient\" для DNS, \"all\" или \"allexceptlan\", \"icmp\", \"tcp\" или \"udp\" с портом или диапазоном, например \"tcp/853\", порты сами по себе, например \"53\", и CIDR перед любым, например \"1.1.1.0/24:53\"; \"misconfigtun\" блокирует версию IP без маршрута к TUN"
 
 [pages.xray.metrics]
 "title" = "Метрики"

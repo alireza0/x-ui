@@ -123,10 +123,11 @@
                 <a-icon type="question-circle"></a-icon>
             </a-tooltip>
         </template>
-        <a-select mode="multiple" v-model="inbound.settings.autoSystemWfpBlockLeak"
-            :dropdown-class-name="themeSwitcher.currentTheme" style="width: 100%;">
-            <a-select-option value="dns">dns</a-select-option>
-            <a-select-option value="misconfigtun">misconfigtun</a-select-option>
+        <!-- besides the names, the core takes "tcp" or "udp" with a port or range, such
+             ports alone, and a CIDR in front of any of them, such as "1.1.1.0/24:53" -->
+        <a-select mode="tags" v-model="inbound.settings.autoSystemWfpBlockLeak" :token-separators="[',', ' ']"
+            :dropdown-class-name="themeSwitcher.currentTheme" style="width: 100%;" placeholder="tcp/853, udp/10-20, 53">
+            <a-select-option v-for="v in ['dns', 'windnsclient', 'misconfigtun', 'all', 'allexceptlan', 'icmp', 'tcp', 'udp']" :value="v">[[ v ]]</a-select-option>
         </a-select>
     </a-form-item>
 </a-form>

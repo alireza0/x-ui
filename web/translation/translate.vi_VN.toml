@@ -838,7 +838,7 @@
 "autoSystemDnsToGateway" = "DNS hệ thống tới Gateway"
 "autoSystemDnsToGatewayDesc" = "Chỉ Linux: trỏ DNS hệ thống tới địa chỉ gateway của TUN. Cần có gateway"
 "autoSystemWfpBlockLeak" = "Chặn rò rỉ (WFP)"
-"autoSystemWfpBlockLeakDesc" = "Chỉ Windows, cần Tuyến hệ thống: \"dns\" chỉ cho DNS đi qua TUN (cần DNS), \"misconfigtun\" chặn phiên bản IP không có tuyến tới TUN"
+"autoSystemWfpBlockLeakDesc" = "Chỉ Windows, cần System Routes: chỉ cho các mục này đi qua TUN. \"dns\" (cần DNS) và \"windnsclient\" cho DNS, \"all\" hoặc \"allexceptlan\", \"icmp\", \"tcp\" hoặc \"udp\" kèm cổng hoặc dải như \"tcp/853\", cổng riêng như \"53\", và CIDR phía trước như \"1.1.1.0/24:53\"; \"misconfigtun\" chặn phiên bản IP không có tuyến tới TUN"
 
 [pages.xray.metrics]
 "title" = "Số liệu"
