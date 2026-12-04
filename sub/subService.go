@@ -181,7 +181,12 @@ func (s *SubService) genVmessLink(inbound *model.Inbound, email string) string {
 	case "tcp":
 		tcp, _ := stream["tcpSettings"].(map[string]interface{})
 		header, _ := tcp["header"].(map[string]interface{})
+		// a raw inbound saved without a header has none; an empty "type"
+		// makes the client's core refuse the whole config
 		typeStr, _ := header["type"].(string)
+		if typeStr == "" {
+			typeStr = "none"
+		}
 		obj["type"] = typeStr
 		if typeStr == "http" {
 			request := mapAt(header, "request")

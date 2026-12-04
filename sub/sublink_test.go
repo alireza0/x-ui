@@ -296,3 +296,22 @@ func TestLinksCarryECHAndPin(t *testing.T) {
 		})
 	}
 }
+
+// A raw inbound saved without a header has none, and the link has to say
+// "none": a client that takes the empty "type" over builds a header the core
+// refuses, and with it the whole config.
+func TestVmessLinkRawWithoutHeader(t *testing.T) {
+	link := testService().getLink(inboundFor("vmess", `{"clients":[{"id":"11111111-2222-3333-4444-555555555555","email":"e"}]}`,
+		`{"network":"tcp","security":"none","tcpSettings":{}}`), "e")
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(link, "vmess://"))
+	if err != nil {
+		t.Fatalf("vmess link is not base64: %v", err)
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		t.Fatalf("vmess link is not JSON: %v", err)
+	}
+	if obj["type"] != "none" {
+		t.Errorf("type = %q, want none", obj["type"])
+	}
+}

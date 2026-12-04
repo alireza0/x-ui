@@ -2015,8 +2015,9 @@ class Outbound extends CommonClass {
 
         let network = json.net;
         if (network === 'tcp') {
+            // older links carry an empty "type" for no header, which the core refuses
             stream.tcp = new TcpStreamSettings(
-                json.type,
+                json.type || 'none',
                 json.host ?? '',
                 json.path ?? '');
         } else if (network === 'kcp') {
