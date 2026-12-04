@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -102,6 +103,17 @@ func (s *XrayService) GetXrayVersion() string {
 	return p.GetVersion()
 }
 
+// ssServesServerKeyAlone reports whether a Shadowsocks inbound without users
+// would accept anyone holding its server key: the multi-user Shadowsocks 2022
+// methods fall back to a single-user server on that key. The legacy methods
+// just serve nobody, and 2022-blake3-chacha20-poly1305, which has no
+// multi-user mode, is meant to run on the key.
+func ssServesServerKeyAlone(settings map[string]interface{}) bool {
+	method, _ := settings["method"].(string)
+	method = strings.ToLower(method)
+	return strings.HasPrefix(method, "2022-") && method != "2022-blake3-chacha20-poly1305"
+}
+
 func RemoveIndex(s []interface{}, index int) []interface{} {
 	return append(s[:index], s[index+1:]...)
 }
@@ -153,8 +165,9 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 				}
 			}
 
-			// clear client config for additional parameters
-			var final_clients []interface{}
+			// clear client config for additional parameters; an empty list, not
+			// null, which the core reads as a single-user Shadowsocks server
+			final_clients := []interface{}{}
 			for _, client := range clients {
 
 				c := client.(map[string]interface{})
@@ -177,6 +190,14 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 					}
 				}
 				final_clients = append(final_clients, interface{}(c))
+			}
+
+			// Shadowsocks 2022 with no users serves the server key alone, which
+			// every user's link contains, so it is left out until one is enabled
+			// again (adding that user through the API fails and restarts Xray).
+			if len(final_clients) == 0 && inbound.Protocol == model.Shadowsocks && ssServesServerKeyAlone(settings) {
+				logger.Info("inbound ", inbound.Tag, " left out: no enabled Shadowsocks 2022 user")
+				continue
 			}
 
 			settings["clients"] = final_clients
