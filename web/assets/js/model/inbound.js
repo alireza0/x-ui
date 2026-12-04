@@ -1051,12 +1051,14 @@ TlsStreamSettings.Cert = class extends XrayCommonClass {
         this.buildChain = buildChain
     }
 
+    // A certificate kept to verify others, usage "verify", has no key.
     static fromJson(json = {}) {
-        if ('certificateFile' in json && 'keyFile' in json) {
+        const text = value => Array.isArray(value) ? value.join('\n') : (value ?? '');
+        if ('certificateFile' in json || 'keyFile' in json) {
             return new TlsStreamSettings.Cert(
                 true,
-                json.certificateFile,
-                json.keyFile, '', '',
+                json.certificateFile ?? '',
+                json.keyFile ?? '', '', '',
                 json.ocspStapling,
                 json.oneTimeLoading,
                 json.usage,
@@ -1065,8 +1067,8 @@ TlsStreamSettings.Cert = class extends XrayCommonClass {
         } else {
             return new TlsStreamSettings.Cert(
                 false, '', '',
-                json.certificate.join('\n'),
-                json.key.join('\n'),
+                text(json.certificate),
+                text(json.key),
                 json.ocspStapling,
                 json.oneTimeLoading,
                 json.usage,
@@ -1085,13 +1087,13 @@ TlsStreamSettings.Cert = class extends XrayCommonClass {
         if (this.useFile) {
             return {
                 certificateFile: this.certFile,
-                keyFile: this.keyFile,
+                keyFile: this.keyFile || undefined,
                 ...commonSettings
             };
         } else {
             return {
                 certificate: this.cert.split('\n'),
-                key: this.key.split('\n'),
+                key: this.key ? this.key.split('\n') : undefined,
                 ...commonSettings
             };
         }
@@ -1140,8 +1142,8 @@ class RealityStreamSettings extends XrayCommonClass {
     constructor(
         show = false,
         xver = 0,
-        dest = 'microsoft.com:443',
-        serverNames = 'microsoft.com,www.microsoft.com',
+        dest = undefined,
+        serverNames = undefined,
         privateKey = '',
         minClient = '',
         maxClient = '',
@@ -1155,8 +1157,13 @@ class RealityStreamSettings extends XrayCommonClass {
         super();
         this.show = show;
         this.xver = xver;
-        this.dest = dest;
-        this.serverNames = serverNames instanceof Array ? serverNames.join(",") : serverNames;
+        if (dest === undefined && serverNames === undefined) {
+            const target = RealityStreamSettings.randomTarget();
+            dest = target + ':443';
+            serverNames = target;
+        }
+        this.dest = dest ?? '';
+        this.serverNames = serverNames instanceof Array ? serverNames.join(",") : (serverNames ?? '');
         this.privateKey = privateKey;
         this.minClient = minClient;
         this.maxClient = maxClient;
@@ -1182,7 +1189,7 @@ class RealityStreamSettings extends XrayCommonClass {
         return new RealityStreamSettings(
             json.show,
             json.xver,
-            json.dest,
+            json.target ?? json.dest,
             json.serverNames,
             json.privateKey,
             json.minClientVer ?? json.minClient,
@@ -1201,7 +1208,7 @@ class RealityStreamSettings extends XrayCommonClass {
             show: this.show ? true : undefined,
             xver: this.xver,
             dest: this.dest,
-            serverNames: this.serverNames.split(","),
+            serverNames: this.serverNames.split(",").map(name => name.trim()),
             privateKey: this.privateKey,
             minClientVer: XrayCommonClass.shrinkObject(this.minClient),
             maxClientVer: XrayCommonClass.shrinkObject(this.maxClient),
@@ -1214,6 +1221,13 @@ class RealityStreamSettings extends XrayCommonClass {
         };
     }
 }
+
+// Default targets for a new REALITY inbound, one picked at random: the core
+// warns that Apple, iCloud, Microsoft and .cn, .ir, .ru names draw the GFW,
+// and one default shared by every server would mark them too.
+RealityStreamSettings.Targets = ['www.cloudflare.com', 'www.amd.com', 'www.nvidia.com', 'www.yahoo.com', 'dl.google.com', 'www.lovelive-anime.jp'];
+RealityStreamSettings.randomTarget = () =>
+    RealityStreamSettings.Targets[Math.floor(Math.random() * RealityStreamSettings.Targets.length)];
 
 RealityStreamSettings.LimitFallback = class extends XrayCommonClass {
     constructor(
@@ -3785,7 +3799,8 @@ Inbound.DokodemoSettings = class extends Inbound.Settings {
 };
 
 Inbound.SocksSettings = class extends Inbound.Settings {
-    constructor(protocol, auth = 'password', accounts = [new Inbound.SocksSettings.SocksAccount()], udp = false, ip = '127.0.0.1') {
+    // no default "ip": the core then answers UDP with the address the client reached, where 127.0.0.1 fails every remote client
+    constructor(protocol, auth = 'password', accounts = [new Inbound.SocksSettings.SocksAccount()], udp = false, ip = '') {
         super(protocol);
         this.auth = auth;
         this.accounts = accounts;
