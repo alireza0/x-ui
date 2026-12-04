@@ -6,11 +6,6 @@
         <a-form-item label='{{ i18n "pages.routingRules.ruleTag" }}'>
             <a-input v-model.trim="ruleModal.tag" placeholder='{{ i18n "pages.routingRules.ruleTagDesc" }}'></a-input>
         </a-form-item>
-        <a-form-item label='{{ i18n "pages.xray.rule.domainMatcher" }}'>
-                    <a-select v-model="ruleModal.rule.domainMatcher" :dropdown-class-name="themeSwitcher.currentTheme">
-                        <a-select-option v-for="dm in ['','hybrid','linear']" :value="dm">[[ dm ]]</a-select-option>
-                    </a-select>
-        </a-form-item>
         <a-form-item>
             <template slot="label">
                 <a-tooltip>
@@ -149,9 +144,10 @@
         isEdit: false,
         confirm: null,
         tag: '',
+        // keys of a rule this form has no field for, kept as they are
+        extra: {},
         rule: {
             type: "field",
-            domainMatcher: "",
             domain: "",
             ip: "",
             port: "",
@@ -166,6 +162,8 @@
             outboundTag: "",
             balancerTag: "",
         },
+        formKeys: ['type', 'domainMatcher', 'domain', 'domains', 'ip', 'port', 'sourcePort', 'network', 'source', 'sourceIP',
+            'user', 'inboundTag', 'protocol', 'localOS', 'attrs', 'outboundTag', 'balancerTag', 'ruleTag'],
         inboundTags: [],
         outboundTags: [],
         users: [],
@@ -181,24 +179,28 @@
             this.tag = tag || '';
             this.visible = true;
             if(isEdit) {
-                this.rule.domainMatcher = rule.domainMatcher;
-                this.rule.domain = rule.domain ? rule.domain.join(',') : [];
-                this.rule.ip = rule.ip ? rule.ip.join(',') : [];
-                this.rule.port = rule.port;
-                this.rule.sourcePort = rule.sourcePort;
-                this.rule.network = rule.network;
-                this.rule.source = rule.source ? rule.source.join(',') : [];
-                this.rule.user = rule.user ? rule.user.join(',') : [];
-                this.rule.inboundTag = rule.inboundTag;
-                this.rule.protocol = rule.protocol;
-                this.rule.localOS = rule.localOS || [];
-                this.rule.attrs = rule.attrs ? Object.entries(rule.attrs) : [];
-                this.rule.outboundTag = rule.outboundTag;
-                this.rule.balancerTag = rule.balancerTag ? rule.balancerTag : "";
-            } else {
+                const join = list => Array.isArray(list) ? list.join(',') : (list ?? '');
+                this.extra = Object.fromEntries(Object.entries(rule).filter(([key]) => !ruleModal.formKeys.includes(key)));
                 this.rule = {
                     type: "field",
-                    domainMatcher: "",
+                    domain: join(rule.domain ?? rule.domains),
+                    ip: join(rule.ip),
+                    port: rule.port ?? "",
+                    sourcePort: rule.sourcePort ?? "",
+                    network: rule.network ?? "",
+                    source: join(rule.source ?? rule.sourceIP),
+                    user: join(rule.user),
+                    inboundTag: rule.inboundTag || [],
+                    protocol: rule.protocol || [],
+                    localOS: rule.localOS || [],
+                    attrs: rule.attrs ? Object.entries(rule.attrs) : [],
+                    outboundTag: rule.outboundTag ?? "",
+                    balancerTag: rule.balancerTag ?? "",
+                };
+            } else {
+                this.extra = {};
+                this.rule = {
+                    type: "field",
                     domain: "",
                     ip: "",
                     port: "",
@@ -243,9 +245,8 @@
         getResult() {
             value = ruleModal.rule;
             rule = {};
-            newRule = {};
+            newRule = { ...ruleModal.extra };
             rule.type = "field";
-            rule.domainMatcher = value.domainMatcher;
             rule.domain = value.domain.length>0 ? value.domain.split(',').map(s => s.trim()) : [];
             rule.ip = value.ip.length>0 ? value.ip.split(',').map(s => s.trim()) : [];
             rule.port = value.port;

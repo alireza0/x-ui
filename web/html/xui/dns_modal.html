@@ -61,21 +61,35 @@
       domains: [],
       expectIPs: [],
       queryStrategy: 'UseIP',
-      skipFallback: true,
+      skipFallback: false,
     },
+    // The server is saved with every key it was loaded with: port, clientIp,
+    // tag and the rest have no field here. It stays a bare address only when
+    // nothing else is set.
     ok() {
-      domains = dnsModal.scriptActive ? [] : dnsModal.dnsServer.domains.filter(d => d.length > 0);
-      expectIPs = dnsModal.dnsServer.expectIPs.filter(ip => ip.length > 0);
-      dnsModal.dnsServer.domains = domains;
-      dnsModal.dnsServer.expectIPs = expectIPs;
-      if (!dnsModal.dnsServer.id) delete dnsModal.dnsServer.id;
-      if (dnsModal.scriptActive) {
-        delete dnsModal.dnsServer.skipFallback;
-        delete dnsModal.dnsServer.finalQuery;
+      const server = { ...dnsModal.dnsServer };
+      const domains = dnsModal.scriptActive ? [] : server.domains.filter(d => d.length > 0);
+      const expectedIPs = server.expectIPs.filter(ip => ip.length > 0);
+      delete server.expectIPs;
+      delete server.expectedIPs;
+      if (expectedIPs.length > 0) server.expectedIPs = expectedIPs;
+      if (domains.length > 0) {
+        server.domains = domains;
+      } else {
+        // a server without domains only answers as a fallback, which
+        // skipFallback would turn off altogether
+        delete server.domains;
+        delete server.skipFallback;
       }
-      // a bare address string cannot carry the id a DNS script looks servers up by
-      newDnsServer = (domains.length > 0 || expectIPs.length > 0 || dnsModal.dnsServer.id) ? dnsModal.dnsServer : dnsModal.dnsServer.address;
-      ObjectUtil.execute(dnsModal.confirm, newDnsServer);
+      if (!server.id) delete server.id;
+      if (!server.skipFallback) delete server.skipFallback;
+      if (!server.queryStrategy || server.queryStrategy === 'UseIP') delete server.queryStrategy;
+      if (dnsModal.scriptActive) {
+        delete server.skipFallback;
+        delete server.finalQuery;
+      }
+      const onlyAddress = Object.keys(server).every(key => key === 'address');
+      ObjectUtil.execute(dnsModal.confirm, onlyAddress ? server.address : server);
     },
 
     show({
@@ -91,28 +105,16 @@
       this.okText = okText;
       this.confirm = confirm;
       this.visible = true;
-      if (isEdit) {
-        if (typeof dnsServer == 'object') {
-          this.dnsServer = { id: '', domains: [], expectIPs: [], ...dnsServer };
-        } else {
-          this.dnsServer = {
-            id: '',
-            address: dnsServer ?? "",
-            domains: [],
-            expectIPs: [],
-            queryStrategy: 'UseIP',
-            skipFallback: true,
-          }
-        }
+      const blank = { id: '', address: "localhost", domains: [], expectIPs: [], queryStrategy: 'UseIP', skipFallback: false };
+      if (isEdit && typeof dnsServer == 'object' && dnsServer) {
+        // "expectedIPs" is what the core reads; "expectIPs" its older alias
+        const expectIPs = [...(dnsServer.expectedIPs ?? dnsServer.expectIPs ?? [])];
+        this.dnsServer = { ...blank, ...dnsServer, domains: [...(dnsServer.domains ?? [])], expectIPs };
+        delete this.dnsServer.expectedIPs;
+      } else if (isEdit) {
+        this.dnsServer = { ...blank, address: dnsServer ?? "" };
       } else {
-        this.dnsServer = {
-          id: '',
-          address: "localhost",
-          domains: [],
-          expectIPs: [],
-          queryStrategy: 'UseIP',
-          skipFallback: true,
-        }
+        this.dnsServer = { ...blank };
       }
       this.isEdit = isEdit;
     },

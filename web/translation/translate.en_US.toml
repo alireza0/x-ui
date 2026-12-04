@@ -416,6 +416,8 @@
 [pages.inbounds.stream.sniffing]
 "metadataOnly" = "Metadata Only"
 "routeOnly" = "Route Only"
+"ipsExcluded" = "Excluded IPs"
+"domainsExcluded" = "Excluded Domains"
 
 [pages.inbounds.stream.grpc]
 "serviceName" = "Service Name"
@@ -567,7 +569,6 @@
 "workers" = "Workers"
 
 [pages.xray.rule]
-"domainMatcher" = "Domain Matcher"
 "attributes" = "Attributes"
 "inboundTags" = "Inbound Tags"
 "outboundTag" = "Outbound Tag"

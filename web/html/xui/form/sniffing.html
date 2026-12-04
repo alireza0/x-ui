@@ -25,6 +25,14 @@
     <a-form-item label='{{ i18n "pages.inbounds.stream.sniffing.routeOnly" }}'>
       <a-switch v-model="inbound.sniffing.routeOnly"></a-switch>
     </a-form-item>
+    <a-form-item label='{{ i18n "pages.inbounds.stream.sniffing.ipsExcluded" }}'>
+      <a-select mode="tags" v-model="inbound.sniffing.ipsExcluded" :token-separators="[',', ' ']" placeholder="geoip:private, 10.0.0.0/8"
+        :dropdown-class-name="themeSwitcher.currentTheme"></a-select>
+    </a-form-item>
+    <a-form-item label='{{ i18n "pages.inbounds.stream.sniffing.domainsExcluded" }}'>
+      <a-select mode="tags" v-model="inbound.sniffing.domainsExcluded" :token-separators="[',', ' ']" placeholder="courier.push.apple.com"
+        :dropdown-class-name="themeSwitcher.currentTheme"></a-select>
+    </a-form-item>
   </template>
 </a-form>
 {{end}}

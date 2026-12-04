@@ -416,6 +416,8 @@
 [pages.inbounds.stream.sniffing]
 "metadataOnly" = "فقط Metadata"
 "routeOnly" = "فقط Route"
+"ipsExcluded" = "IPهای مستثنی"
+"domainsExcluded" = "دامنه‌های مستثنی"
 
 [pages.inbounds.stream.grpc]
 "serviceName" = "نام سرویس"
@@ -567,7 +569,6 @@
 "workers" = "Workerها"
 
 [pages.xray.rule]
-"domainMatcher" = "Domain Matcher"
 "attributes" = "صفات"
 "inboundTags" = "تگ‌های ورودی"
 "outboundTag" = "تگ خروجی"

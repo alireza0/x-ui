@@ -334,6 +334,14 @@
               <a-form-item label="Route Only">
                 <a-switch v-model="outbound.settings.reverseSniffing.routeOnly"></a-switch>
               </a-form-item>
+              <a-form-item label='{{ i18n "pages.inbounds.stream.sniffing.ipsExcluded" }}'>
+                <a-select mode="tags" v-model="outbound.settings.reverseSniffing.ipsExcluded" :token-separators="[',', ' ']" placeholder="geoip:private, 10.0.0.0/8"
+                  :dropdown-class-name="themeSwitcher.currentTheme"></a-select>
+              </a-form-item>
+              <a-form-item label='{{ i18n "pages.inbounds.stream.sniffing.domainsExcluded" }}'>
+                <a-select mode="tags" v-model="outbound.settings.reverseSniffing.domainsExcluded" :token-separators="[',', ' ']" placeholder="courier.push.apple.com"
+                  :dropdown-class-name="themeSwitcher.currentTheme"></a-select>
+              </a-form-item>
             </template>
           </template>
     </template>

@@ -2141,12 +2141,16 @@ class Sniffing extends XrayCommonClass {
         enabled = false,
         destOverride = ['http', 'tls', 'quic', 'fakedns'],
         metadataOnly = false,
-        routeOnly = false) {
+        routeOnly = false,
+        ipsExcluded = [],
+        domainsExcluded = []) {
         super();
         this.enabled = enabled;
         this.destOverride = destOverride;
         this.metadataOnly = metadataOnly;
         this.routeOnly = routeOnly;
+        this.ipsExcluded = Array.isArray(ipsExcluded) ? ipsExcluded : [];
+        this.domainsExcluded = Array.isArray(domainsExcluded) ? domainsExcluded : [];
     }
 
     static fromJson(json = {}) {
@@ -2161,6 +2165,8 @@ class Sniffing extends XrayCommonClass {
             destOverride,
             json.metadataOnly,
             json.routeOnly,
+            json.ipsExcluded,
+            json.domainsExcluded,
         );
     }
 
@@ -2171,6 +2177,8 @@ class Sniffing extends XrayCommonClass {
             destOverride: this.destOverride,
             metadataOnly: this.metadataOnly ? true : undefined,
             routeOnly: this.routeOnly ? true : undefined,
+            ipsExcluded: this.ipsExcluded.length > 0 ? this.ipsExcluded : undefined,
+            domainsExcluded: this.domainsExcluded.length > 0 ? this.domainsExcluded : undefined,
         };
     }
 }

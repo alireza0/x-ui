@@ -416,6 +416,8 @@
 [pages.inbounds.stream.sniffing]
 "metadataOnly" = "仅元数据"
 "routeOnly" = "仅路由"
+"ipsExcluded" = "排除的 IP"
+"domainsExcluded" = "排除的域名"
 
 [pages.inbounds.stream.grpc]
 "serviceName" = "Service Name"
@@ -567,7 +569,6 @@
 "workers" = "Workers"
 
 [pages.xray.rule]
-"domainMatcher" = "域名匹配器"
 "attributes" = "属性"
 "inboundTags" = "入站标签"
 "outboundTag" = "出站标签"

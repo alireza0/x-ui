@@ -799,11 +799,16 @@
                         balancerModal.loading();
                         newTemplateSettings = this.templateSettings;
 
+                        // the form edits tag, selector, fallback and strategy type;
+                        // the rest, such as strategy settings, is kept
+                        const oldBalancer = newTemplateSettings.routing.balancers[index] || {};
                         let tmpBalancer = {
+                            ...oldBalancer,
                             'tag': balancer.tag,
                             'selector': balancer.selector,
                             'fallbackTag': balancer.fallbackTag
                         };
+                        delete tmpBalancer.strategy;
 
                         // Remove old tag
                         if (newTemplateSettings.observatory){
@@ -814,7 +819,9 @@
                         }
 
                         if (balancer.strategy && balancer.strategy != 'random') {
+                            const sameType = oldBalancer.strategy?.type === balancer.strategy;
                             tmpBalancer.strategy = {
+                                ...(sameType ? oldBalancer.strategy : {}),
                                 'type': balancer.strategy
                             };
                         }
@@ -1216,7 +1223,14 @@
                 set: function (newValue) {
                     newTemplateSettings = this.templateSettings;
                     if (newValue) {
-                        newTemplateSettings.dns = this.settingsData.familyProtectDNS;
+                        // The rest of the DNS settings stays. Servers for given domains
+                        // stay too; plain ones go, as they would answer around the filter.
+                        const family = this.settingsData.familyProtectDNS;
+                        const dns = newTemplateSettings.dns ? { ...newTemplateSettings.dns } : { queryStrategy: family.queryStrategy };
+                        const forDomains = (dns.servers || []).filter(server =>
+                            typeof server === 'object' && Array.isArray(server.domains) && server.domains.length > 0);
+                        dns.servers = [...family.servers, ...forDomains];
+                        newTemplateSettings.dns = dns;
                     } else {
                         newTemplateSettings.dns.servers = newTemplateSettings.dns?.servers?.filter(data => !this.settingsData.familyProtectDNS.servers.includes(data))
                     }

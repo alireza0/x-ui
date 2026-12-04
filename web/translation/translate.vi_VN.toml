@@ -416,6 +416,8 @@
 [pages.inbounds.stream.sniffing]
 "metadataOnly" = "Chỉ Metadata"
 "routeOnly" = "Chỉ Route"
+"ipsExcluded" = "IP loại trừ"
+"domainsExcluded" = "Tên miền loại trừ"
 
 [pages.inbounds.stream.grpc]
 "serviceName" = "Service Name"
@@ -567,7 +569,6 @@
 "workers" = "Workers"
 
 [pages.xray.rule]
-"domainMatcher" = "Domain Matcher"
 "attributes" = "Thuộc tính"
 "inboundTags" = "Tag Inbound"
 "outboundTag" = "Tag Outbound"
