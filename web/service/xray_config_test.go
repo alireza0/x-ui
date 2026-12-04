@@ -122,7 +122,8 @@ func TestSaveNormalizesStreams(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddInbound: %v", err)
 	}
-	outbound, _, err := (&OutboundService{}).AddOutbound(&model.Outbound{Tag: "hy", Protocol: "hysteria", Settings: `{}`,
+	outbound, _, err := (&OutboundService{}).AddOutbound(&model.Outbound{Tag: "xh", Protocol: "vless",
+		Settings:       `{"address":"127.0.0.1","port":443,"id":"11111111-2222-3333-4444-555555555555","encryption":"none"}`,
 		StreamSettings: `{"network":"xhttp","xhttpSettings":{"mode":"auto","extra":{"uplinkDataPlacement":"query"}}}`})
 	if err != nil {
 		t.Fatalf("AddOutbound: %v", err)
@@ -139,5 +140,52 @@ func TestSaveNormalizesStreams(t *testing.T) {
 	}
 	if strings.Contains(outbound.StreamSettings, "query") {
 		t.Fatalf("outbound saved with a refused placement: %s", outbound.StreamSettings)
+	}
+}
+
+// An inbound, outbound, routing rule or settings template the core refuses
+// keeps all of Xray from starting, so none of them is saved; the core's
+// own message says why.
+func TestSaveRefusesWhatTheCoreRefuses(t *testing.T) {
+	newSettingService(t)
+	db := database.GetDB()
+
+	_, _, err := (&InboundService{}).AddInbound(&model.Inbound{UserId: 1, Port: 1001, Tag: "reality", Protocol: model.VLESS, Enable: false,
+		Settings: `{"clients":[{"id":"11111111-2222-3333-4444-555555555555","email":"e"}],"decryption":"none"}`,
+		StreamSettings: `{"network":"tcp","security":"reality","realitySettings":{"xver":3,"target":"example.com:443","serverNames":["example.com"],
+			"privateKey":"aGVsbG8taGVsbG8taGVsbG8taGVsbG8taGVsbG8xMjM","shortIds":["abcd"]}}`})
+	if err == nil || !strings.Contains(err.Error(), "xver") {
+		t.Errorf("AddInbound = %v, want the core's xver error", err)
+	}
+	_, _, err = (&OutboundService{}).AddOutbound(&model.Outbound{Tag: "wg", Protocol: "wireguard",
+		Settings: `{"secretKey":"aGVsbG8taGVsbG8taGVsbG8taGVsbG8taGVsbG8xMjM=","address":["10.0.0.2/32"],"remoteDNS":["dns.example.com"],
+			"peers":[{"publicKey":"aGVsbG8taGVsbG8taGVsbG8taGVsbG8taGVsbG8xMjM=","endpoint":"127.0.0.1:51820"}]}`})
+	if err == nil || !strings.Contains(err.Error(), "remoteDNS") {
+		t.Errorf("AddOutbound = %v, want the remoteDNS error", err)
+	}
+	var inbounds, outbounds int64
+	db.Model(&model.Inbound{}).Count(&inbounds)
+	db.Model(&model.Outbound{}).Where("tag = ?", "wg").Count(&outbounds)
+	if inbounds != 0 || outbounds != 0 {
+		t.Fatalf("a refused config was saved: %d inbounds, %d outbounds", inbounds, outbounds)
+	}
+
+	// with Xray stopped, rules used to be saved without being built
+	if _, err := (&RoutingRuleService{}).SaveAllRules([]*model.RoutingRule{{Tag: "r", RawJson: `{"type":"field","outboundTag":"direct","port":"not-a-port"}`}}); err == nil {
+		t.Error("SaveAllRules accepted a rule the core refuses")
+	}
+	var rules int64
+	db.Model(&model.RoutingRule{}).Count(&rules)
+	if rules != 0 {
+		t.Fatalf("a refused rule was saved")
+	}
+
+	settings := &XraySettingService{}
+	before, _ := settings.GetXrayConfigTemplate()
+	if err := settings.SaveXraySetting(`{"metrics":{}}`); err == nil {
+		t.Error("SaveXraySetting accepted metrics without tag or listen")
+	}
+	if after, _ := settings.GetXrayConfigTemplate(); after != before {
+		t.Fatal("a refused template was saved")
 	}
 }

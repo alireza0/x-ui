@@ -180,6 +180,9 @@ func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, boo
 	// an import or the API can bring masks or placements the core refuses,
 	// and the running core gets this stream as it is saved
 	inbound.StreamSettings = xray.NormalizeStreamJSON(inbound.StreamSettings)
+	if err = checkInboundForCore(inbound); err != nil {
+		return inbound, false, err
+	}
 
 	clients, err := s.GetClients(inbound)
 	if err != nil {
@@ -331,6 +334,9 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 	// an import or the API can bring masks or placements the core refuses,
 	// and the running core gets this stream as it is saved
 	inbound.StreamSettings = xray.NormalizeStreamJSON(inbound.StreamSettings)
+	if err = checkInboundForCore(inbound); err != nil {
+		return inbound, false, err
+	}
 
 	oldInbound, err := s.GetInbound(inbound.Id)
 	if err != nil {
@@ -1575,4 +1581,16 @@ func (s *InboundService) GetClientReverseTags() (string, error) {
 	}
 	result, _ := json.Marshal(rawTags)
 	return string(result), nil
+}
+
+// checkInboundForCore builds the inbound with Xray-core's own config code, as
+// GetXrayConfig sends it, so that one the core refuses is not saved: it
+// would keep all of Xray from starting.
+func checkInboundForCore(inbound *model.Inbound) error {
+	probe := *inbound
+	config, _, err := coreInbound(&probe)
+	if err != nil {
+		return err
+	}
+	return xray.CheckInboundForCore(config)
 }

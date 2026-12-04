@@ -21,6 +21,9 @@ func (s *XraySettingService) SaveXraySetting(newXraySettings string) error {
 	if err != nil {
 		return common.NewError("xray template config invalid:", err)
 	}
+	if err = xray.CheckTemplateForCore([]byte(newXraySettings)); err != nil {
+		return err
+	}
 	return s.ensureLocalLogFile(xrayConfig, true)
 }
 

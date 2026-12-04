@@ -126,6 +126,9 @@ func (s *RoutingRuleService) SaveAllRules(rules []*model.RoutingRule) (bool, err
 		if err != nil {
 			return false, err
 		}
+		if err := xray.CheckRoutingRule(ruleJSON); err != nil {
+			return false, common.NewErrorf("routing rule %s: %v", r.Tag, err)
+		}
 		ruleJSONs = append(ruleJSONs, ruleJSON)
 	}
 

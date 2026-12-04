@@ -1,0 +1,157 @@
+package xray
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+const (
+	testUUID  = "11111111-2222-3333-4444-555555555555"
+	testWGKey = "aGVsbG8taGVsbG8taGVsbG8taGVsbG8taGVsbG8xMjM="
+)
+
+func inboundFor(t *testing.T, raw string) *InboundConfig {
+	t.Helper()
+	config := new(InboundConfig)
+	if err := json.Unmarshal([]byte(raw), config); err != nil {
+		t.Fatalf("bad fixture: %v\n%s", err, raw)
+	}
+	return config
+}
+
+func outboundFor(t *testing.T, raw string) *OutboundConfig {
+	t.Helper()
+	config := new(OutboundConfig)
+	if err := json.Unmarshal([]byte(raw), config); err != nil {
+		t.Fatalf("bad fixture: %v\n%s", err, raw)
+	}
+	return config
+}
+
+// Each case is a setting the forms let through and the core refuses, or
+// panics on once running, next to the same setting as the core takes it.
+func TestCoreCheckInbounds(t *testing.T) {
+	vlessTCP := func(settings, stream string) string {
+		return `{"listen":"0.0.0.0","port":443,"protocol":"vless","tag":"in","settings":` + settings + `,"streamSettings":` + stream + `}`
+	}
+	clients := `"clients":[{"id":"` + testUUID + `"}]`
+	reality := func(extra string) string {
+		return `{"network":"tcp","security":"reality","realitySettings":{"target":"example.com:443","serverNames":["example.com"],
+			"privateKey":"aGVsbG8taGVsbG8taGVsbG8taGVsbG8taGVsbG8xMjM","shortIds":["abcd"]` + extra + `}}`
+	}
+	hysteria := func(settings, finalmask string) string {
+		return `{"listen":"0.0.0.0","port":443,"protocol":"hysteria","tag":"in","settings":{"version":2,"clients":[{"auth":"a"}]` + settings + `},
+			"streamSettings":{"network":"hysteria","security":"tls","tlsSettings":{"certificates":[{"certificateFile":"/missing.crt","keyFile":"/missing.key"}]},
+			"hysteriaSettings":{"version":2}` + finalmask + `}}`
+	}
+	kcp := func(udp string) string {
+		return vlessTCP(`{`+clients+`,"decryption":"none"}`, `{"network":"kcp","finalmask":{"udp":[`+udp+`]}}`)
+	}
+	tests := []struct {
+		name      string
+		bad, good string
+	}{
+		{"REALITY xver above 2", vlessTCP(`{`+clients+`,"decryption":"none"}`, reality(`,"xver":3`)),
+			vlessTCP(`{`+clients+`,"decryption":"none"}`, reality(`,"xver":2`))},
+		{"REALITY shortIds with a space", vlessTCP(`{`+clients+`,"decryption":"none"}`, `{"network":"tcp","security":"reality","realitySettings":{"target":"example.com:443","serverNames":["example.com"],
+			"privateKey":"aGVsbG8taGVsbG8taGVsbG8taGVsbG8taGVsbG8xMjM","shortIds":[" abcd"]}}`),
+			vlessTCP(`{`+clients+`,"decryption":"none"}`, reality(``))},
+		{"VLESS without decryption", vlessTCP(`{`+clients+`,"decryption":""}`, `{"network":"tcp"}`),
+			vlessTCP(`{`+clients+`,"decryption":"none"}`, `{"network":"tcp"}`)},
+		{"VLESS fallback path without a slash", vlessTCP(`{`+clients+`,"decryption":"none","fallbacks":[{"path":"ws","dest":8080}]}`, `{"network":"tcp"}`),
+			vlessTCP(`{`+clients+`,"decryption":"none","fallbacks":[{"path":"/ws","dest":8080}]}`, `{"network":"tcp"}`)},
+		{"Vision testseed with a zero bound", vlessTCP(`{`+clients+`,"decryption":"none","testseed":[900,0,900,256]}`, `{"network":"tcp"}`),
+			vlessTCP(`{`+clients+`,"decryption":"none","testseed":[0,500,0,256]}`, `{"network":"tcp"}`)},
+		{"Hysteria udpIdleTimeout below 2", hysteria(``, `,"hysteriaSettings":{"version":2,"udpIdleTimeout":1}`),
+			hysteria(``, `,"hysteriaSettings":{"version":2,"udpIdleTimeout":60}`)},
+		{"QUIC maxIdleTimeout below 4", hysteria(``, `,"finalmask":{"quicParams":{"maxIdleTimeout":2}}`),
+			hysteria(``, `,"finalmask":{"quicParams":{"maxIdleTimeout":4}}`)},
+		{"QUIC keepAlivePeriod below 2", hysteria(``, `,"finalmask":{"quicParams":{"keepAlivePeriod":1}}`),
+			hysteria(``, `,"finalmask":{"quicParams":{"keepAlivePeriod":2}}`)},
+		{"QUIC receive window below 16384", hysteria(``, `,"finalmask":{"quicParams":{"initStreamReceiveWindow":1000}}`),
+			hysteria(``, `,"finalmask":{"quicParams":{"initStreamReceiveWindow":16384}}`)},
+		{"xDNS edns0 out of range", kcp(`{"type":"xdns","settings":{"domains":[{"names":["t.example.com"],"edns0":100}]}}`),
+			kcp(`{"type":"xdns","settings":{"domains":[{"names":["t.example.com"],"edns0":1232}]}}`)},
+		{"QUIC maxIncomingStreams below 8", hysteria(``, `,"finalmask":{"quicParams":{"maxIncomingStreams":4}}`),
+			hysteria(``, `,"finalmask":{"quicParams":{"maxIncomingStreams":8}}`)},
+		{"QUIC force-brutal without up", hysteria(``, `,"finalmask":{"quicParams":{"congestion":"force-brutal"}}`),
+			hysteria(``, `,"finalmask":{"quicParams":{"congestion":"force-brutal","brutalUp":"100 mbps"}}`)},
+		{"sudoku customTables as text", vlessTCP(`{`+clients+`,"decryption":"none"}`, `{"network":"tcp","finalmask":{"tcp":[{"type":"sudoku","settings":{"password":"p","customTables":"xpxvvpvv"}}]}}`),
+			vlessTCP(`{`+clients+`,"decryption":"none"}`, `{"network":"tcp","finalmask":{"tcp":[{"type":"sudoku","settings":{"password":"p","customTables":["xpxvvpvv"]}}]}}`)},
+		{"XMC without profiles", vlessTCP(`{`+clients+`,"decryption":"none"}`, `{"network":"tcp","finalmask":{"tcp":[{"type":"xmc","settings":{"password":"p"}}]}}`),
+			vlessTCP(`{`+clients+`,"decryption":"none"}`, `{"network":"tcp","finalmask":{"tcp":[{"type":"xmc","settings":{"password":"p","profiles":[{"username":"Steve","uuid":"8667ba71b85a4004af54457a9734eed7","texturesValue":"dGV4","texturesSignature":"c2ln"}]}}]}}`)},
+		{"MASQUE mtu below 1280", `{"listen":"0.0.0.0","port":443,"protocol":"masque","tag":"in","settings":{"clients":[{"pass":"p","email":"e"}],"address":["10.0.0.1/24"],"mtu":1000},"streamSettings":{"network":"masque"}}`,
+			`{"listen":"0.0.0.0","port":443,"protocol":"masque","tag":"in","settings":{"clients":[{"pass":"p","email":"e"}],"address":["10.0.0.1/24"],"mtu":1280},"streamSettings":{"network":"masque"}}`},
+		{"listen on a domain", `{"listen":"example.com","port":443,"protocol":"vless","tag":"in","settings":{` + clients + `,"decryption":"none"}}`,
+			`{"listen":"127.0.0.1","port":443,"protocol":"vless","tag":"in","settings":{` + clients + `,"decryption":"none"}}`},
+		{"dokodemo portMap without a port", `{"listen":"0.0.0.0","port":443,"protocol":"tunnel","tag":"in","settings":{"portMap":{"80":"example.com"}}}`,
+			`{"listen":"0.0.0.0","port":443,"protocol":"tunnel","tag":"in","settings":{"portMap":{"80":"example.com:8080"}}}`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := CheckInboundForCore(inboundFor(t, test.bad)); err == nil {
+				t.Error("accepted a config the core refuses")
+			} else {
+				t.Log(err)
+			}
+			if err := CheckInboundForCore(inboundFor(t, test.good)); err != nil {
+				t.Errorf("refused a config the core takes: %v", err)
+			}
+		})
+	}
+}
+
+func TestCoreCheckOutbounds(t *testing.T) {
+	wireguard := func(address, extra string) string {
+		return `{"protocol":"wireguard","tag":"out","settings":{"secretKey":"` + testWGKey + `","address":[` + address + `],
+			"peers":[{"publicKey":"` + testWGKey + `","endpoint":"127.0.0.1:51820"}]` + extra + `}}`
+	}
+	vless := func(address, stream string) string {
+		return `{"protocol":"vless","tag":"out","settings":{"address":"` + address + `","port":443,"id":"` + testUUID + `","encryption":"none"},"streamSettings":` + stream + `}`
+	}
+	tls := `{"network":"tcp","security":"tls","tlsSettings":{"serverName":"example.com"}}`
+	kcp := func(udp string) string {
+		return vless("127.0.0.1", `{"network":"kcp","finalmask":{"udp":[`+udp+`]}}`)
+	}
+	tcpMask := func(tcp string) string {
+		return vless("127.0.0.1", `{"network":"tcp","finalmask":{"tcp":[`+tcp+`]}}`)
+	}
+	tests := []struct {
+		name      string
+		bad, good string
+	}{
+		{"WireGuard remoteDNS that is not an IP", wireguard(`"10.0.0.2/32"`, `,"remoteDNS":["dns.example.com"]`),
+			wireguard(`"10.0.0.2/32"`, `,"remoteDNS":["1.1.1.1"]`)},
+		{"WireGuard address with a space", wireguard(`"10.0.0.2/32"," fd00::2/128"`, ``), wireguard(`"10.0.0.2/32","fd00::2/128"`, ``)},
+		{"WireGuard reserved of two bytes", wireguard(`"10.0.0.2/32"`, `,"reserved":[1,2]`), wireguard(`"10.0.0.2/32"`, `,"reserved":[1,2,3]`)},
+		{"VLESS without TLS to a public address", vless("example.com", `{"network":"tcp"}`), vless("example.com", tls)},
+		{"Trojan without TLS to a public address", `{"protocol":"trojan","tag":"out","settings":{"address":"example.com","port":443,"password":"p"}}`,
+			`{"protocol":"trojan","tag":"out","settings":{"address":"example.com","port":443,"password":"p"},"streamSettings":` + tls + `}`},
+		{"REALITY fingerprint unsafe", vless("example.com", `{"network":"tcp","security":"reality","realitySettings":{"serverName":"example.com","fingerprint":"unsafe",
+			"password":"aGVsbG8taGVsbG8taGVsbG8taGVsbG8taGVsbG8xMjM","shortId":"abcd"}}`),
+			vless("example.com", `{"network":"tcp","security":"reality","realitySettings":{"serverName":"example.com","fingerprint":"chrome",
+			"password":"aGVsbG8taGVsbG8taGVsbG8taGVsbG8taGVsbG8xMjM","shortId":"abcd"}}`)},
+		{"Vision testseed with a zero bound", `{"protocol":"vless","tag":"out","settings":{"address":"127.0.0.1","port":443,"id":"` + testUUID + `","encryption":"none","flow":"xtls-rprx-vision","testseed":[900,500,900,0]}}`,
+			`{"protocol":"vless","tag":"out","settings":{"address":"127.0.0.1","port":443,"id":"` + testUUID + `","encryption":"none","flow":"xtls-rprx-vision","testseed":[900,500,900,256]}}`},
+		{"udphop without mode", kcp(`{"type":"udphop","settings":{"remotePorts":"20000-20010"}}`),
+			kcp(`{"type":"udphop","settings":{"mode":"intervalLocal,intervalRemote","remotePorts":"20000-20010"}}`)},
+		{"udphop interval below 5", kcp(`{"type":"udphop","settings":{"mode":"intervalLocal,intervalRemote","remotePorts":"20000-20010","interval":"2"}}`),
+			kcp(`{"type":"udphop","settings":{"mode":"intervalLocal,intervalRemote","remotePorts":"20000-20010","interval":"5"}}`)},
+		{"fragment without length", tcpMask(`{"type":"fragment","settings":{"packets":"tlshello","length":"","delay":"10"}}`),
+			tcpMask(`{"type":"fragment","settings":{"packets":"tlshello","length":"100-200","delay":"10"}}`)},
+		{"DNS blockTypes as a number", `{"protocol":"dns","tag":"out","settings":{"blockTypes":65}}`,
+			`{"protocol":"dns","tag":"out","settings":{"blockTypes":[65]}}`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := CheckOutboundForCore(outboundFor(t, test.bad)); err == nil {
+				t.Error("accepted a config the core refuses")
+			} else {
+				t.Log(err)
+			}
+			if err := CheckOutboundForCore(outboundFor(t, test.good)); err != nil {
+				t.Errorf("refused a config the core takes: %v", err)
+			}
+		})
+	}
+}

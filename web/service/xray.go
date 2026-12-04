@@ -145,102 +145,13 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 		if !inbound.Enable {
 			continue
 		}
-		// get settings clients
-		settings := map[string]interface{}{}
-		json.Unmarshal([]byte(inbound.Settings), &settings)
-		clients, ok := settings["clients"].([]interface{})
-		if ok {
-			// check users active or not
-			clientStats := inbound.ClientStats
-			for _, clientTraffic := range clientStats {
-				indexDecrease := 0
-				for index, client := range clients {
-					c := client.(map[string]interface{})
-					if c["email"] == clientTraffic.Email {
-						if !clientTraffic.Enable {
-							clients = RemoveIndex(clients, index-indexDecrease)
-							indexDecrease++
-						}
-					}
-				}
-			}
-
-			// clear client config for additional parameters; an empty list, not
-			// null, which the core reads as a single-user Shadowsocks server
-			final_clients := []interface{}{}
-			for _, client := range clients {
-
-				c := client.(map[string]interface{})
-
-				if c["enable"] != nil {
-					if enable, ok := c["enable"].(bool); ok && !enable {
-						continue
-					}
-				}
-				allowedKeys := xrayClientKeys
-				if inbound.Protocol == model.Wireguard {
-					allowedKeys = xrayWireguardPeerKeys
-				}
-				for key := range c {
-					if _, keep := allowedKeys[key]; !keep {
-						delete(c, key)
-					}
-					if flow, ok := c["flow"].(string); ok && flow == "xtls-rprx-vision-udp443" {
-						c["flow"] = "xtls-rprx-vision"
-					}
-				}
-				final_clients = append(final_clients, interface{}(c))
-			}
-
-			// Shadowsocks 2022 with no users serves the server key alone, which
-			// every user's link contains, so it is left out until one is enabled
-			// again (adding that user through the API fails and restarts Xray).
-			if len(final_clients) == 0 && inbound.Protocol == model.Shadowsocks && ssServesServerKeyAlone(settings) {
-				logger.Info("inbound ", inbound.Tag, " left out: no enabled Shadowsocks 2022 user")
-				continue
-			}
-
-			settings["clients"] = final_clients
-			modifiedSettings, err := json.MarshalIndent(settings, "", "  ")
-			if err != nil {
-				return nil, err
-			}
-
-			inbound.Settings = string(modifiedSettings)
+		inboundConfig, include, err := coreInbound(inbound)
+		if err != nil {
+			return nil, err
 		}
-
-		if len(inbound.StreamSettings) > 0 {
-			// Unmarshal stream JSON
-			var stream map[string]interface{}
-			json.Unmarshal([]byte(inbound.StreamSettings), &stream)
-
-			// Remove the "settings" field under "tlsSettings" and "realitySettings"
-			tlsSettings, ok1 := stream["tlsSettings"].(map[string]interface{})
-			realitySettings, ok2 := stream["realitySettings"].(map[string]interface{})
-			if ok1 || ok2 {
-				if ok1 {
-					delete(tlsSettings, "settings")
-				} else if ok2 {
-					delete(realitySettings, "settings")
-				}
-			}
-
-			delete(stream, "externalProxy")
-			// Port hopping is client-only now; the range only feeds share links.
-			xray.TakeUDPHop(stream)
-			// a stream saved by an older panel may keep masks or placements
-			// the core refuses
-			xray.NormalizeStream(stream)
-
-			newStream, err := json.MarshalIndent(stream, "", "  ")
-			if err != nil {
-				return nil, err
-			}
-			inbound.StreamSettings = string(newStream)
+		if include {
+			xrayConfig.InboundConfigs = append(xrayConfig.InboundConfigs, *inboundConfig)
 		}
-
-		inboundConfig := inbound.GenXrayInboundConfig()
-		xrayConfig.InboundConfigs = append(xrayConfig.InboundConfigs, *inboundConfig)
 	}
 
 	xrayConfig.OutboundConfigs = []xray.OutboundConfig{}
@@ -370,4 +281,106 @@ func (s *XrayService) SetToNeedRestart() {
 
 func (s *XrayService) IsNeedRestartAndSetFalse() bool {
 	return isNeedXrayRestart.CompareAndSwap(true, false)
+}
+
+// coreInbound turns a stored inbound into the config the core gets: no
+// disabled clients, no panel-only keys, no share link settings. It reports
+// whether the inbound goes to the core at all.
+func coreInbound(inbound *model.Inbound) (*xray.InboundConfig, bool, error) {
+	include := true
+	// get settings clients
+	settings := map[string]interface{}{}
+	json.Unmarshal([]byte(inbound.Settings), &settings)
+	clients, ok := settings["clients"].([]interface{})
+	if ok {
+		// check users active or not
+		clientStats := inbound.ClientStats
+		for _, clientTraffic := range clientStats {
+			indexDecrease := 0
+			for index, client := range clients {
+				c := client.(map[string]interface{})
+				if c["email"] == clientTraffic.Email {
+					if !clientTraffic.Enable {
+						clients = RemoveIndex(clients, index-indexDecrease)
+						indexDecrease++
+					}
+				}
+			}
+		}
+
+		// clear client config for additional parameters; an empty list, not
+		// null, which the core reads as a single-user Shadowsocks server
+		final_clients := []interface{}{}
+		for _, client := range clients {
+
+			c := client.(map[string]interface{})
+
+			if c["enable"] != nil {
+				if enable, ok := c["enable"].(bool); ok && !enable {
+					continue
+				}
+			}
+			allowedKeys := xrayClientKeys
+			if inbound.Protocol == model.Wireguard {
+				allowedKeys = xrayWireguardPeerKeys
+			}
+			for key := range c {
+				if _, keep := allowedKeys[key]; !keep {
+					delete(c, key)
+				}
+				if flow, ok := c["flow"].(string); ok && flow == "xtls-rprx-vision-udp443" {
+					c["flow"] = "xtls-rprx-vision"
+				}
+			}
+			final_clients = append(final_clients, interface{}(c))
+		}
+
+		// Shadowsocks 2022 with no users serves the server key alone, which
+		// every user's link contains, so it is left out until one is enabled
+		// again (adding that user through the API fails and restarts Xray).
+		if len(final_clients) == 0 && inbound.Protocol == model.Shadowsocks && ssServesServerKeyAlone(settings) {
+			logger.Info("inbound ", inbound.Tag, " left out: no enabled Shadowsocks 2022 user")
+			include = false
+		}
+
+		settings["clients"] = final_clients
+		modifiedSettings, err := json.MarshalIndent(settings, "", "  ")
+		if err != nil {
+			return nil, false, err
+		}
+
+		inbound.Settings = string(modifiedSettings)
+	}
+
+	if len(inbound.StreamSettings) > 0 {
+		// Unmarshal stream JSON
+		var stream map[string]interface{}
+		json.Unmarshal([]byte(inbound.StreamSettings), &stream)
+
+		// Remove the "settings" field under "tlsSettings" and "realitySettings"
+		tlsSettings, ok1 := stream["tlsSettings"].(map[string]interface{})
+		realitySettings, ok2 := stream["realitySettings"].(map[string]interface{})
+		if ok1 || ok2 {
+			if ok1 {
+				delete(tlsSettings, "settings")
+			} else if ok2 {
+				delete(realitySettings, "settings")
+			}
+		}
+
+		delete(stream, "externalProxy")
+		// Port hopping is client-only now; the range only feeds share links.
+		xray.TakeUDPHop(stream)
+		// a stream saved by an older panel may keep masks or placements
+		// the core refuses
+		xray.NormalizeStream(stream)
+
+		newStream, err := json.MarshalIndent(stream, "", "  ")
+		if err != nil {
+			return nil, false, err
+		}
+		inbound.StreamSettings = string(newStream)
+	}
+
+	return inbound.GenXrayInboundConfig(), include, nil
 }

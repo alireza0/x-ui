@@ -65,6 +65,9 @@ func (s *OutboundService) AddOutbound(outbound *model.Outbound) (*model.Outbound
 		return outbound, false, err
 	}
 	outbound.StreamSettings = xray.NormalizeStreamJSON(outbound.StreamSettings)
+	if err = xray.CheckOutboundForCore(outbound.GenXrayOutboundConfig()); err != nil {
+		return outbound, false, err
+	}
 
 	db := database.GetDB()
 	var maxSort int
@@ -135,6 +138,9 @@ func (s *OutboundService) UpdateOutbound(outbound *model.Outbound) (*model.Outbo
 		return outbound, false, err
 	}
 	outbound.StreamSettings = xray.NormalizeStreamJSON(outbound.StreamSettings)
+	if err = xray.CheckOutboundForCore(outbound.GenXrayOutboundConfig()); err != nil {
+		return outbound, false, err
+	}
 
 	oldOutbound, err := s.GetOutbound(outbound.Id)
 	if err != nil {
