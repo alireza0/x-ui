@@ -24,9 +24,6 @@
             <a-select-option value="udp">UDP</a-select-option>
         </a-select>
     </a-form-item>
-    <a-form-item label='{{ i18n "pages.inbounds.protocols.ivCheck" }}'>
-        <a-switch v-model="inbound.settings.ivCheck"></a-switch>
-    </a-form-item>
 </a-form>
 <template v-if="inbound.isSSMultiUser">
     <a-collapse activeKey="0" v-for="(client, index) in inbound.settings.shadowsockses.slice(0,1)" v-if="!isEdit">  

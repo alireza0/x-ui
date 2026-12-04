@@ -364,7 +364,6 @@
 "uTLS" = "uTLS"
 "allowInsecure" = "Cho phép không bảo mật"
 "rejectUnknownSni" = "Từ chối SNI không xác định"
-"disableSystemRoot" = "Tắt System Root"
 "sessionResumption" = "Khôi phục Session"
 "ocspStapling" = "OCSP Stapling"
 "echKey" = "ECH key"
@@ -559,14 +558,11 @@
 "xVer" = "xVer"
 "visionPreConnect" = "Vision Pre-Connect"
 "visionSeed" = "Vision Seed"
-"udpOverTCP" = "UDP over TCP"
 "followRedirect" = "Theo Redirect"
 "allowTransparent" = "Cho phép Transparent"
-"ivCheck" = "IV Check"
 "noKernelTun" = "Không Kernel Tun"
 "peers" = "Peers"
 "keepAlive" = "Keep Alive"
-"workers" = "Workers"
 
 [pages.xray.rule]
 "attributes" = "Thuộc tính"

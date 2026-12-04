@@ -72,12 +72,11 @@ const OutboundDomainStrategies = [
 ];
 
 
+// "none" and "zero" are gone from Xray-core, which reads both as "auto"
 const USERS_SECURITY = {
     AES_128_GCM: "aes-128-gcm",
     CHACHA20_POLY1305: "chacha20-poly1305",
     AUTO: "auto",
-    NONE: "none",
-    ZERO: "zero",
 };
 
 const MODE_OPTION = {
@@ -2209,7 +2208,7 @@ class Outbound extends CommonClass {
                 break;
             case Protocols.Shadowsocks:
                 let method = userData.splice(0, 1)[0];
-                settings = new Outbound.ShadowsocksSettings(address, port, userData.join(":"), method, true);
+                settings = new Outbound.ShadowsocksSettings(address, port, userData.join(":"), method);
                 break;
             default:
                 return null;
@@ -2631,14 +2630,12 @@ Outbound.TrojanSettings = class extends CommonClass {
     }
 };
 Outbound.ShadowsocksSettings = class extends CommonClass {
-    constructor(address, port, password, method, uot, UoTVersion) {
+    constructor(address, port, password, method) {
         super();
         this.address = address;
         this.port = port;
         this.password = password;
         this.method = method;
-        this.uot = uot;
-        this.UoTVersion = UoTVersion;
     }
 
     static fromJson(json = {}) {
@@ -2648,8 +2645,6 @@ Outbound.ShadowsocksSettings = class extends CommonClass {
             server.port,
             server.password,
             server.method,
-            server.uot,
-            server.UoTVersion,
         );
     }
 
@@ -2659,8 +2654,6 @@ Outbound.ShadowsocksSettings = class extends CommonClass {
             port: this.port,
             password: this.password,
             method: this.method,
-            uot: this.uot,
-            UoTVersion: this.UoTVersion,
         };
     }
 };
@@ -2727,7 +2720,6 @@ Outbound.WireguardSettings = class extends CommonClass {
         mtu = 1420,
         secretKey = '',
         address = [''],
-        workers = 2,
         remoteDNS = '',
         reserved = '',
         peers = [new Outbound.WireguardSettings.Peer()],
@@ -2738,7 +2730,6 @@ Outbound.WireguardSettings = class extends CommonClass {
         this.secretKey = secretKey;
         this.pubKey = secretKey.length>0 ? Wireguard.generateKeypair(secretKey).publicKey : '';
         this.address = address instanceof Array ? address.join(',') : address;
-        this.workers = workers;
         this.remoteDNS = remoteDNS instanceof Array ? remoteDNS.join(',') : remoteDNS;
         this.reserved = reserved instanceof Array ? reserved.join(',') : reserved;
         this.peers = peers;
@@ -2758,7 +2749,6 @@ Outbound.WireguardSettings = class extends CommonClass {
             json.mtu,
             json.secretKey,
             json.address,
-            json.workers,
             json.remoteDNS,
             json.reserved,
             json.peers.map(peer => Outbound.WireguardSettings.Peer.fromJson(peer)),
@@ -2771,7 +2761,6 @@ Outbound.WireguardSettings = class extends CommonClass {
             mtu: this.mtu ?? undefined,
             secretKey: this.secretKey,
             address: this.address ? this.address.split(",").map(a => a.trim()).filter(Boolean) : [],
-            workers: this.workers ?? undefined,
             remoteDNS: this.remoteDNS ? this.remoteDNS.split(',').map(s => s.trim()).filter(Boolean) : undefined,
             reserved: this.reserved ? this.reserved.split(",").map(Number) : undefined,
             peers: Outbound.WireguardSettings.Peer.toJsonArray(this.peers),

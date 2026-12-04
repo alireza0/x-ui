@@ -364,7 +364,6 @@
 "uTLS" = "uTLS"
 "allowInsecure" = "Разрешить небезопасное"
 "rejectUnknownSni" = "Отклонять неизвестный SNI"
-"disableSystemRoot" = "Отключить системный root"
 "sessionResumption" = "Возобновление сессии"
 "ocspStapling" = "OCSP Stapling"
 "echKey" = "ECH-ключ"
@@ -559,14 +558,11 @@
 "xVer" = "xVer"
 "visionPreConnect" = "Vision Pre-Connect"
 "visionSeed" = "Vision Seed"
-"udpOverTCP" = "UDP через TCP"
 "followRedirect" = "Следовать редиректу"
 "allowTransparent" = "Разрешить transparent"
-"ivCheck" = "Проверка IV"
 "noKernelTun" = "Без Kernel Tun"
 "peers" = "Пиры"
 "keepAlive" = "Keep Alive"
-"workers" = "Workers"
 
 [pages.xray.rule]
 "attributes" = "Атрибуты"

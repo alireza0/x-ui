@@ -364,7 +364,6 @@
 "uTLS" = "uTLS"
 "allowInsecure" = "允许不安全"
 "rejectUnknownSni" = "拒绝未知 SNI"
-"disableSystemRoot" = "禁用系统根证书"
 "sessionResumption" = "Session 恢复"
 "ocspStapling" = "OCSP Stapling"
 "echKey" = "ECH 密钥"
@@ -559,14 +558,11 @@
 "xVer" = "xVer"
 "visionPreConnect" = "Vision 预连接"
 "visionSeed" = "Vision Seed"
-"udpOverTCP" = "UDP over TCP"
 "followRedirect" = "跟随重定向"
 "allowTransparent" = "允许透明"
-"ivCheck" = "IV 校验"
 "noKernelTun" = "禁用 Kernel Tun"
 "peers" = "Peers"
 "keepAlive" = "Keep Alive"
-"workers" = "Workers"
 
 [pages.xray.rule]
 "attributes" = "属性"

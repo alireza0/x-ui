@@ -364,7 +364,6 @@
 "uTLS" = "uTLS"
 "allowInsecure" = "Allow Insecure"
 "rejectUnknownSni" = "Reject Unknown SNI"
-"disableSystemRoot" = "Disable System Root"
 "sessionResumption" = "Session Resumption"
 "ocspStapling" = "OCSP stapling"
 "echKey" = "ECH key"
@@ -559,14 +558,11 @@
 "xVer" = "xVer"
 "visionPreConnect" = "Vision Pre-Connect"
 "visionSeed" = "Vision Seed"
-"udpOverTCP" = "UDP over TCP"
 "followRedirect" = "Follow Redirect"
 "allowTransparent" = "Allow Transparent"
-"ivCheck" = "IV Check"
 "noKernelTun" = "No Kernel Tun"
 "peers" = "Peers"
 "keepAlive" = "Keep Alive"
-"workers" = "Workers"
 
 [pages.xray.rule]
 "attributes" = "Attributes"

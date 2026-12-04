@@ -34,10 +34,9 @@ const TLS_VERSION_OPTION = {
     TLS13: "1.3",
 };
 
+// TLS 1.2 suites only: Go picks the TLS 1.3 ones itself, and choosing one of
+// those here left TLS 1.2 without any
 const TLS_CIPHER_OPTION = {
-    AES_128_GCM: "TLS_AES_128_GCM_SHA256",
-    AES_256_GCM: "TLS_AES_256_GCM_SHA384",
-    CHACHA20_POLY1305: "TLS_CHACHA20_POLY1305_SHA256",
     ECDHE_ECDSA_AES_128_CBC: "TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
     ECDHE_ECDSA_AES_256_CBC: "TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
     ECDHE_RSA_AES_128_CBC: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
@@ -104,12 +103,11 @@ const TCP_CONGESTION_OPTION = {
     RENO: "reno",
 };
 
+// "none" and "zero" are gone from Xray-core, which reads both as "auto"
 const USERS_SECURITY = {
     AES_128_GCM: "aes-128-gcm",
     CHACHA20_POLY1305: "chacha20-poly1305",
     AUTO: "auto",
-    NONE: "none",
-    ZERO: "zero",
 };
 
 const MODE_OPTION = {
@@ -934,14 +932,12 @@ class TlsStreamSettings extends XrayCommonClass {
         maxVersion = TLS_VERSION_OPTION.TLS13,
         cipherSuites = '',
         rejectUnknownSni = false,
-        disableSystemRoot = false,
         enableSessionResumption = false,
         certificates = [new TlsStreamSettings.Cert()],
         alpn = [ALPN_OPTION.H3, ALPN_OPTION.H2, ALPN_OPTION.HTTP1],
         echServerKeys = '',
         curvePreferences = [],
         masterKeyLog = '',
-        echSockopt = undefined,
         settings = new TlsStreamSettings.Settings()
     ) {
         super();
@@ -950,7 +946,6 @@ class TlsStreamSettings extends XrayCommonClass {
         this.maxVersion = maxVersion;
         this.cipherSuites = cipherSuites;
         this.rejectUnknownSni = rejectUnknownSni;
-        this.disableSystemRoot = disableSystemRoot;
         this.enableSessionResumption = enableSessionResumption;
         this.certs = certificates;
         this.alpn = alpn;
@@ -959,16 +954,7 @@ class TlsStreamSettings extends XrayCommonClass {
             ? curvePreferences
             : (curvePreferences ? curvePreferences.split(",").map(c => c.trim()).filter(c => c.length > 0) : []);
         this.masterKeyLog = masterKeyLog;
-        this.echSockopt = echSockopt;
         this.settings = settings;
-    }
-
-    get echSockoptSwitch() {
-        return !ObjectUtil.isEmpty(this.echSockopt);
-    }
-
-    set echSockoptSwitch(value) {
-        this.echSockopt = value ? new SockoptStreamSettings() : undefined;
     }
 
     addCert() {
@@ -995,14 +981,12 @@ class TlsStreamSettings extends XrayCommonClass {
             json.maxVersion,
             json.cipherSuites,
             json.rejectUnknownSni,
-            json.disableSystemRoot,
             json.enableSessionResumption,
             certs,
             json.alpn,
             json.echServerKeys,
             json.curvePreferences,
             json.masterKeyLog,
-            ObjectUtil.isEmpty(json.echSockopt) ? undefined : SockoptStreamSettings.fromJson(json.echSockopt),
             settings,
         );
     }
@@ -1014,14 +998,12 @@ class TlsStreamSettings extends XrayCommonClass {
             maxVersion: XrayCommonClass.shrinkObject(this.maxVersion),
             cipherSuites: XrayCommonClass.shrinkObject(this.cipherSuites),
             rejectUnknownSni: this.rejectUnknownSni ? true : undefined,
-            disableSystemRoot: this.disableSystemRoot ? true : undefined,
             enableSessionResumption: this.enableSessionResumption ? true : undefined,
             certificates: TlsStreamSettings.toJsonArray(this.certs),
             alpn: this.alpn.length > 0 ? this.alpn : undefined,
             echServerKeys: XrayCommonClass.shrinkObject(this.echServerKeys),
             curvePreferences: XrayCommonClass.shrinkObject(this.curvePreferences),
             masterKeyLog: XrayCommonClass.shrinkObject(this.masterKeyLog),
-            echSockopt: this.echSockopt ? this.echSockopt.toJson() : undefined,
             settings: this.settings,
         };
     }
@@ -3565,14 +3547,12 @@ Inbound.ShadowsocksSettings = class extends Inbound.Settings {
         password = RandomUtil.randomShadowsocksPassword(),
         network = 'tcp,udp',
         shadowsockses = [new Inbound.ShadowsocksSettings.Shadowsocks()],
-        ivCheck = false,
     ) {
         super(protocol);
         this.method = method;
         this.password = password;
         this.network = network;
         this.shadowsockses = shadowsockses;
-        this.ivCheck = ivCheck;
     }
 
     static fromJson(json = {}) {
@@ -3582,7 +3562,6 @@ Inbound.ShadowsocksSettings = class extends Inbound.Settings {
             json.password,
             json.network,
             json.clients.map(client => Inbound.ShadowsocksSettings.Shadowsocks.fromJson(client)),
-            json.ivCheck,
         );
     }
 
@@ -3592,7 +3571,6 @@ Inbound.ShadowsocksSettings = class extends Inbound.Settings {
             password: this.password,
             network: this.network,
             clients: Inbound.ShadowsocksSettings.toJsonArray(this.shadowsockses),
-            ivCheck: this.ivCheck,
         };
     }
 

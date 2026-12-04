@@ -364,7 +364,6 @@
 "uTLS" = "uTLS"
 "allowInsecure" = "اجازه به اتصال ناامن"
 "rejectUnknownSni" = "رد SNI ناشناخته"
-"disableSystemRoot" = "غیرفعال کردن Root سیستم"
 "sessionResumption" = "از سرگیری Session"
 "ocspStapling" = "OCSP Stapling"
 "echKey" = "کلید ECH"
@@ -559,14 +558,11 @@
 "xVer" = "xVer"
 "visionPreConnect" = "Vision Pre-Connect"
 "visionSeed" = "Vision Seed"
-"udpOverTCP" = "UDP بر روی TCP"
 "followRedirect" = "دنبال کردن Redirect"
 "allowTransparent" = "اجازه Transparent"
-"ivCheck" = "بررسی IV"
 "noKernelTun" = "بدون Kernel Tun"
 "peers" = "Peerها"
 "keepAlive" = "Keep Alive"
-"workers" = "Workerها"
 
 [pages.xray.rule]
 "attributes" = "صفات"
