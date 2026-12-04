@@ -369,7 +369,6 @@
 "ocspStapling" = "OCSP stapling"
 "echKey" = "ECH key"
 "echConfig" = "ECH config"
-"echForceQuery" = "ECH force query"
 "curvePreferences" = "Curve Preferences"
 "masterKeyLog" = "Master Key Log"
 "echSockopt" = "ECH Sockopt"

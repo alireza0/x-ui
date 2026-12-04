@@ -939,7 +939,6 @@ class TlsStreamSettings extends XrayCommonClass {
         certificates = [new TlsStreamSettings.Cert()],
         alpn = [ALPN_OPTION.H3, ALPN_OPTION.H2, ALPN_OPTION.HTTP1],
         echServerKeys = '',
-        echForceQuery = 'none',
         curvePreferences = [],
         masterKeyLog = '',
         echSockopt = undefined,
@@ -956,7 +955,6 @@ class TlsStreamSettings extends XrayCommonClass {
         this.certs = certificates;
         this.alpn = alpn;
         this.echServerKeys = echServerKeys;
-        this.echForceQuery = echForceQuery;
         this.curvePreferences = Array.isArray(curvePreferences)
             ? curvePreferences
             : (curvePreferences ? curvePreferences.split(",").map(c => c.trim()).filter(c => c.length > 0) : []);
@@ -1002,7 +1000,6 @@ class TlsStreamSettings extends XrayCommonClass {
             certs,
             json.alpn,
             json.echServerKeys,
-            json.echForceQuery,
             json.curvePreferences,
             json.masterKeyLog,
             ObjectUtil.isEmpty(json.echSockopt) ? undefined : SockoptStreamSettings.fromJson(json.echSockopt),
@@ -1022,7 +1019,6 @@ class TlsStreamSettings extends XrayCommonClass {
             certificates: TlsStreamSettings.toJsonArray(this.certs),
             alpn: this.alpn.length > 0 ? this.alpn : undefined,
             echServerKeys: XrayCommonClass.shrinkObject(this.echServerKeys),
-            echForceQuery: XrayCommonClass.shrinkObject(this.echForceQuery),
             curvePreferences: XrayCommonClass.shrinkObject(this.curvePreferences),
             masterKeyLog: XrayCommonClass.shrinkObject(this.masterKeyLog),
             echSockopt: this.echSockopt ? this.echSockopt.toJson() : undefined,
