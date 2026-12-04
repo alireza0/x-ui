@@ -774,6 +774,8 @@
 "edit" = "编辑规则"
 "useComma" = "逗号分隔的项目"
 "balancer" = "平衡器"
+"process" = "进程"
+"webhookDedup" = "Webhook 去重（秒）"
 
 [pages.xray.outbound]
 "addOutbound" = "添加出站"
@@ -859,6 +861,22 @@
 "hosts" = "Hosts"
 "hostsDesc" = "将域名映射到静态 IP 或另一个域名（用逗号分隔）。"
 "addHost" = "添加 Host"
+"clientIp" = "客户端 IP"
+"clientIpDesc" = "作为 EDNS client subnet 发送给 DNS 服务器"
+"disableCache" = "禁用缓存"
+"disableCacheDesc" = "每次都查询而不是从缓存应答"
+"serveStale" = "返回过期记录"
+"serveStaleDesc" = "刷新期间用过期的缓存应答"
+"serveExpiredTTL" = "过期 TTL"
+"serveExpiredTTLDesc" = "过期记录仍可使用的秒数；0 表示不限"
+"useSystemHosts" = "使用系统 hosts"
+"useSystemHostsDesc" = "同时从系统 hosts 文件应答"
+"disableFallback" = "禁用回退"
+"disableFallbackDesc" = "匹配的服务器失败时不询问其他服务器"
+"disableFallbackIfMatch" = "匹配时禁用回退"
+"disableFallbackIfMatchDesc" = "域名匹配到服务器后不再回退"
+"enableParallelQuery" = "并行查询"
+"enableParallelQueryDesc" = "同时询问各服务器并采用最先的应答"
 
 [pages.xray.fakedns]
 "add" = "添加假 DNS"

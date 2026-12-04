@@ -774,6 +774,8 @@
 "edit" = "Edit Rule"
 "useComma" = "Comma-separated items"
 "balancer" = "Balancer"
+"process" = "Process"
+"webhookDedup" = "Webhook Deduplication (s)"
 
 [pages.xray.outbound]
 "addOutbound" = "Add Outbound"
@@ -859,6 +861,22 @@
 "hosts" = "Hosts"
 "hostsDesc" = "Map a domain to static IPs or another domain (comma-separated)."
 "addHost" = "Add Host"
+"clientIp" = "Client IP"
+"clientIpDesc" = "Sent to DNS servers as the EDNS client subnet"
+"disableCache" = "Disable Cache"
+"disableCacheDesc" = "Query every time instead of answering from the cache"
+"serveStale" = "Serve Stale"
+"serveStaleDesc" = "Answer from expired cache entries while refreshing them"
+"serveExpiredTTL" = "Expired TTL"
+"serveExpiredTTLDesc" = "Seconds an expired entry may still be served; 0 for no limit"
+"useSystemHosts" = "Use System Hosts"
+"useSystemHostsDesc" = "Also answer from the system hosts file"
+"disableFallback" = "Disable Fallback"
+"disableFallbackDesc" = "Do not ask the other servers when the matched ones fail"
+"disableFallbackIfMatch" = "Disable Fallback If Matched"
+"disableFallbackIfMatchDesc" = "Do not fall back once a domain matched a server"
+"enableParallelQuery" = "Parallel Query"
+"enableParallelQueryDesc" = "Ask the servers at the same time and take the first answer"
 
 [pages.xray.fakedns]
 "add" = "Add Fake DNS"

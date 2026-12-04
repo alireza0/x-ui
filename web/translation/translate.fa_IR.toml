@@ -774,6 +774,8 @@
 "edit" = "ویرایش قانون"
 "useComma" = "موارد جداشده با کاما"
 "balancer" = "بالانسر"
+"process" = "پردازه"
+"webhookDedup" = "حذف تکرار Webhook (ثانیه)"
 
 [pages.xray.outbound]
 "addOutbound" = "افزودن خروجی"
@@ -859,6 +861,22 @@
 "hosts" = "هاست‌ها"
 "hostsDesc" = "نگاشت دامنه به IP ثابت یا دامنهٔ دیگر (با کاما جدا کنید)"
 "addHost" = "افزودن هاست"
+"clientIp" = "IP کلاینت"
+"clientIpDesc" = "به‌عنوان EDNS client subnet به سرورهای DNS فرستاده می‌شود"
+"disableCache" = "غیرفعال کردن کش"
+"disableCacheDesc" = "هر بار پرس‌وجو به‌جای پاسخ از کش"
+"serveStale" = "پاسخ از کش منقضی"
+"serveStaleDesc" = "پاسخ از رکوردهای منقضی‌شده در حین تازه‌سازی"
+"serveExpiredTTL" = "TTL منقضی"
+"serveExpiredTTLDesc" = "چند ثانیه رکورد منقضی هنوز قابل استفاده است؛ ۰ یعنی بدون محدودیت"
+"useSystemHosts" = "استفاده از hosts سیستم"
+"useSystemHostsDesc" = "پاسخ از فایل hosts سیستم هم"
+"disableFallback" = "غیرفعال کردن Fallback"
+"disableFallbackDesc" = "اگر سرورهای منطبق جواب ندادند، سراغ بقیه نرو"
+"disableFallbackIfMatch" = "بدون Fallback در صورت تطابق"
+"disableFallbackIfMatchDesc" = "وقتی دامنه با سروری منطبق شد، Fallback نکن"
+"enableParallelQuery" = "پرس‌وجوی هم‌زمان"
+"enableParallelQueryDesc" = "از سرورها هم‌زمان بپرس و اولین پاسخ را بگیر"
 
 [pages.xray.fakedns]
 "add" = "افزودن دی‌ان‌اس جعلی"

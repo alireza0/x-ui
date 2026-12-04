@@ -28,6 +28,56 @@
             </template>
             <a-input v-model.trim="ruleModal.rule.sourcePort"></a-input>
         </a-form-item>
+        <a-form-item>
+            <template slot="label">
+                <a-tooltip>
+                    <template slot="title">
+                        <span>{{ i18n "pages.xray.rules.useComma" }}</span>
+                    </template>
+                    Local IP <a-icon type="question-circle"></a-icon>
+                </a-tooltip>
+            </template>
+            <a-input v-model.trim="ruleModal.rule.localIP" placeholder="127.0.0.1, 10.0.0.0/8"></a-input>
+        </a-form-item>
+        <a-form-item>
+            <template slot="label">
+                <a-tooltip>
+                    <template slot="title">
+                        <span>{{ i18n "pages.xray.rules.useComma" }}</span>
+                    </template>
+                    Local Port <a-icon type="question-circle"></a-icon>
+                </a-tooltip>
+            </template>
+            <a-input v-model.trim="ruleModal.rule.localPort" placeholder="443, 1000-2000"></a-input>
+        </a-form-item>
+        <a-form-item>
+            <template slot="label">
+                <a-tooltip>
+                    <template slot="title">
+                        <span>{{ i18n "pages.xray.rules.useComma" }}</span>
+                    </template>
+                    {{ i18n "pages.xray.rules.process" }} <a-icon type="question-circle"></a-icon>
+                </a-tooltip>
+            </template>
+            <a-input v-model.trim="ruleModal.rule.process" placeholder="curl, self/"></a-input>
+        </a-form-item>
+        <a-form-item>
+            <template slot="label">
+                <a-tooltip>
+                    <template slot="title">
+                        <span>{{ i18n "pages.xray.rules.useComma" }}</span>
+                    </template>
+                    VLESS Route <a-icon type="question-circle"></a-icon>
+                </a-tooltip>
+            </template>
+            <a-input v-model.trim="ruleModal.rule.vlessRoute" placeholder="1, 100-200"></a-input>
+        </a-form-item>
+        <a-form-item label='Webhook'>
+            <a-input v-model.trim="ruleModal.rule.webhookUrl" placeholder="https://example.com/hook"></a-input>
+        </a-form-item>
+        <a-form-item v-if="ruleModal.rule.webhookUrl" label='{{ i18n "pages.xray.rules.webhookDedup" }}'>
+            <a-input-number v-model.number="ruleModal.rule.webhookDedup" :min="0" placeholder="0"></a-input-number>
+        </a-form-item>
         <a-form-item label='{{ i18n "network" }}'>
             <a-select v-model="ruleModal.rule.network" :dropdown-class-name="themeSwitcher.currentTheme">
                 <a-select-option v-for="x in ['','tcp','udp','tcp,udp']" :value="x">[[ x ]]</a-select-option>
@@ -35,7 +85,7 @@
         </a-form-item>
         <a-form-item label='{{ i18n "protocol" }}'>
             <a-select v-model="ruleModal.rule.protocol" mode="multiple" :dropdown-class-name="themeSwitcher.currentTheme">
-                <a-select-option v-for="x in ['http','tls','bittorrent']" :value="x">[[ x ]]</a-select-option>
+                <a-select-option v-for="x in ['http','tls','quic','bittorrent']" :value="x">[[ x ]]</a-select-option>
             </a-select>
         </a-form-item>
         <a-form-item label='{{ i18n "pages.xray.rule.attributes" }}'>
@@ -161,9 +211,16 @@
             attrs: [],
             outboundTag: "",
             balancerTag: "",
+            localIP: "",
+            localPort: "",
+            process: "",
+            vlessRoute: "",
+            webhookUrl: "",
+            webhookDedup: 0,
         },
         formKeys: ['type', 'domainMatcher', 'domain', 'domains', 'ip', 'port', 'sourcePort', 'network', 'source', 'sourceIP',
-            'user', 'inboundTag', 'protocol', 'localOS', 'attrs', 'outboundTag', 'balancerTag', 'ruleTag'],
+            'user', 'inboundTag', 'protocol', 'localOS', 'attrs', 'outboundTag', 'balancerTag', 'ruleTag',
+            'localIP', 'localPort', 'process', 'vlessRoute', 'webhook'],
         inboundTags: [],
         outboundTags: [],
         users: [],
@@ -196,9 +253,18 @@
                     attrs: rule.attrs ? Object.entries(rule.attrs) : [],
                     outboundTag: rule.outboundTag ?? "",
                     balancerTag: rule.balancerTag ?? "",
+                    localIP: join(rule.localIP),
+                    localPort: rule.localPort ?? "",
+                    process: join(rule.process),
+                    vlessRoute: rule.vlessRoute ?? "",
+                    webhookUrl: rule.webhook?.url ?? "",
+                    webhookDedup: rule.webhook?.deduplication ?? 0,
                 };
+                // the form edits the webhook's URL and deduplication; its headers stay
+                this.webhookHeaders = rule.webhook?.headers;
             } else {
                 this.extra = {};
+                this.webhookHeaders = undefined;
                 this.rule = {
                     type: "field",
                     domain: "",
@@ -214,6 +280,12 @@
                     attrs: [],
                     outboundTag: "",
                     balancerTag: "",
+                    localIP: "",
+                    localPort: "",
+                    process: "",
+                    vlessRoute: "",
+                    webhookUrl: "",
+                    webhookDedup: 0,
                 }
             }
             this.isEdit = isEdit;
@@ -260,6 +332,16 @@
             rule.attrs = Object.fromEntries(value.attrs);
             rule.outboundTag = value.outboundTag == "" ? undefined : value.outboundTag;
             rule.balancerTag = value.balancerTag == "" ? undefined : value.balancerTag;
+            const list = text => text && text.length > 0 ? text.split(',').map(s => s.trim()).filter(Boolean) : [];
+            rule.localIP = list(value.localIP);
+            rule.localPort = value.localPort;
+            rule.process = list(value.process);
+            rule.vlessRoute = value.vlessRoute;
+            if (value.webhookUrl) {
+                rule.webhook = { url: value.webhookUrl };
+                if (value.webhookDedup) rule.webhook.deduplication = value.webhookDedup;
+                if (ruleModal.webhookHeaders && Object.keys(ruleModal.webhookHeaders).length > 0) rule.webhook.headers = ruleModal.webhookHeaders;
+            }
 
             for (const [key, value] of Object.entries(rule)) {
                 if (

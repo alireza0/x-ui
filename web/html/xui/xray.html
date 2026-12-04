@@ -323,13 +323,21 @@
                                                 v-model="dnsStrategy"
                                                 style="width: 100%"
                                                 :dropdown-class-name="themeSwitcher.currentTheme">
-                                                <a-select-option :value="l" :label="l" v-for="l in ['UseIP', 'UseIPv4', 'UseIPv6']">
+                                                <a-select-option :value="l" :label="l" v-for="l in ['UseIP', 'UseIPv4', 'UseIPv6', 'UseSystem']">
                                                     [[ l ]]
                                                 </a-select-option>
                                             </a-select>
                                         </a-col>
                                     </a-row>
                                 </a-list-item>
+                                <setting-list-item type="text" title='{{ i18n "pages.xray.dns.clientIp" }}' desc='{{ i18n "pages.xray.dns.clientIpDesc" }}' placeholder="1.2.3.4" v-model="dnsClientIp"></setting-list-item>
+                                <setting-list-item type="switch" title='{{ i18n "pages.xray.dns.disableCache" }}' desc='{{ i18n "pages.xray.dns.disableCacheDesc" }}' v-model="dnsDisableCache"></setting-list-item>
+                                <setting-list-item type="switch" title='{{ i18n "pages.xray.dns.serveStale" }}' desc='{{ i18n "pages.xray.dns.serveStaleDesc" }}' v-model="dnsServeStale"></setting-list-item>
+                                <setting-list-item v-if="dnsServeStale" type="number" :min="0" title='{{ i18n "pages.xray.dns.serveExpiredTTL" }}' desc='{{ i18n "pages.xray.dns.serveExpiredTTLDesc" }}' v-model="dnsServeExpiredTTL"></setting-list-item>
+                                <setting-list-item type="switch" title='{{ i18n "pages.xray.dns.useSystemHosts" }}' desc='{{ i18n "pages.xray.dns.useSystemHostsDesc" }}' v-model="dnsUseSystemHosts"></setting-list-item>
+                                <setting-list-item type="switch" title='{{ i18n "pages.xray.dns.disableFallback" }}' desc='{{ i18n "pages.xray.dns.disableFallbackDesc" }}' v-model="dnsDisableFallback"></setting-list-item>
+                                <setting-list-item type="switch" title='{{ i18n "pages.xray.dns.disableFallbackIfMatch" }}' desc='{{ i18n "pages.xray.dns.disableFallbackIfMatchDesc" }}' v-model="dnsDisableFallbackIfMatch"></setting-list-item>
+                                <setting-list-item type="switch" title='{{ i18n "pages.xray.dns.enableParallelQuery" }}' desc='{{ i18n "pages.xray.dns.enableParallelQueryDesc" }}' v-model="dnsEnableParallelQuery"></setting-list-item>
                                 <setting-list-item type="text" title='{{ i18n "pages.xray.dns.script" }}' desc='{{ i18n "pages.xray.scriptDesc" }}' placeholder="dns.lua" v-model="dnsScript"></setting-list-item>
                                 <a-alert v-if="dnsScriptConflict" type="error" show-icon style="margin: 0 20px 20px;"
                                     message='{{ i18n "pages.xray.dns.scriptConflict" }}'></a-alert>
@@ -508,6 +516,22 @@
         { title: '{{ i18n "pages.xray.geodata.url"}}', dataIndex: 'url', align: 'center', width: 80, ellipsis: true },
         { title: '{{ i18n "pages.xray.geodata.file"}}', dataIndex: 'file', align: 'center', width: 40 },
     ];
+
+    // A key of the DNS settings, left out while it has its empty value.
+    const dnsOption = (key, empty) => ({
+        get: function () {
+            return this.enableDNS ? (this.templateSettings.dns[key] ?? empty) : empty;
+        },
+        set: function (value) {
+            const newTemplateSettings = this.templateSettings;
+            if (value === empty || value === '' || value === null || value === undefined) {
+                delete newTemplateSettings.dns[key];
+            } else {
+                newTemplateSettings.dns[key] = value;
+            }
+            this.templateSettings = newTemplateSettings;
+        },
+    });
 
     const app = new Vue({
         delimiters: ['[[', ']]'],
@@ -1274,6 +1298,14 @@
                     this.templateSettings = newTemplateSettings;
                 }
             },
+            dnsClientIp: dnsOption('clientIp', ''),
+            dnsDisableCache: dnsOption('disableCache', false),
+            dnsServeStale: dnsOption('serveStale', false),
+            dnsServeExpiredTTL: dnsOption('serveExpiredTTL', 0),
+            dnsUseSystemHosts: dnsOption('useSystemHosts', false),
+            dnsDisableFallback: dnsOption('disableFallback', false),
+            dnsDisableFallbackIfMatch: dnsOption('disableFallbackIfMatch', false),
+            dnsEnableParallelQuery: dnsOption('enableParallelQuery', false),
             dnsStrategy: {
                 get: function () {
                     return this.enableDNS ? this.templateSettings.dns.queryStrategy : null;

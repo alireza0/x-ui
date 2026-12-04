@@ -774,6 +774,8 @@
 "edit" = "Редактировать правило"
 "useComma" = "Элементы, разделенные запятыми"
 "balancer" = "балансир"
+"process" = "Процесс"
+"webhookDedup" = "Дедупликация webhook (с)"
 
 [pages.xray.outbound]
 "addOutbound" = "Добавить исходящий"
@@ -859,6 +861,22 @@
 "hosts" = "Хосты"
 "hostsDesc" = "Сопоставление домена со статическими IP или другим доменом (через запятую)."
 "addHost" = "Добавить хост"
+"clientIp" = "IP клиента"
+"clientIpDesc" = "Передаётся DNS-серверам как EDNS client subnet"
+"disableCache" = "Отключить кэш"
+"disableCacheDesc" = "Запрашивать каждый раз вместо ответа из кэша"
+"serveStale" = "Отдавать устаревшее"
+"serveStaleDesc" = "Отвечать из истёкшего кэша, пока он обновляется"
+"serveExpiredTTL" = "TTL истёкших"
+"serveExpiredTTLDesc" = "Сколько секунд можно отдавать истёкшую запись; 0 — без ограничения"
+"useSystemHosts" = "Системный hosts"
+"useSystemHostsDesc" = "Также отвечать из системного файла hosts"
+"disableFallback" = "Отключить fallback"
+"disableFallbackDesc" = "Не спрашивать другие серверы, если подходящие не ответили"
+"disableFallbackIfMatch" = "Без fallback при совпадении"
+"disableFallbackIfMatchDesc" = "Не использовать fallback, если домен совпал с сервером"
+"enableParallelQuery" = "Параллельные запросы"
+"enableParallelQueryDesc" = "Спрашивать серверы одновременно и брать первый ответ"
 
 [pages.xray.fakedns]
 "add" = "Добавить поддельный DNS"

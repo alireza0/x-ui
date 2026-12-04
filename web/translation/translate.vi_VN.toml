@@ -774,6 +774,8 @@
 "edit" = "Chỉnh sửa quy tắc"
 "useComma" = "Các mục được phân tách bằng dấu phẩy"
 "balancer" = "Cân bằng"
+"process" = "Tiến trình"
+"webhookDedup" = "Chống trùng lặp webhook (s)"
 
 [pages.xray.outbound]
 "addOutbound" = "Thêm Đầu vào"
@@ -859,6 +861,22 @@
 "hosts" = "Hosts"
 "hostsDesc" = "Ánh xạ tên miền tới IP tĩnh hoặc tên miền khác (phân tách bằng dấu phẩy)."
 "addHost" = "Thêm Host"
+"clientIp" = "IP máy khách"
+"clientIpDesc" = "Gửi tới máy chủ DNS dưới dạng EDNS client subnet"
+"disableCache" = "Tắt bộ nhớ đệm"
+"disableCacheDesc" = "Luôn truy vấn thay vì trả lời từ bộ nhớ đệm"
+"serveStale" = "Trả lời bản cũ"
+"serveStaleDesc" = "Trả lời từ mục đã hết hạn trong khi làm mới"
+"serveExpiredTTL" = "TTL hết hạn"
+"serveExpiredTTLDesc" = "Số giây mục hết hạn vẫn được dùng; 0 là không giới hạn"
+"useSystemHosts" = "Dùng hosts hệ thống"
+"useSystemHostsDesc" = "Trả lời cả từ tệp hosts của hệ thống"
+"disableFallback" = "Tắt fallback"
+"disableFallbackDesc" = "Không hỏi máy chủ khác khi máy chủ khớp không trả lời"
+"disableFallbackIfMatch" = "Tắt fallback khi khớp"
+"disableFallbackIfMatchDesc" = "Không fallback khi tên miền đã khớp một máy chủ"
+"enableParallelQuery" = "Truy vấn song song"
+"enableParallelQueryDesc" = "Hỏi các máy chủ cùng lúc và lấy câu trả lời đầu tiên"
 
 [pages.xray.fakedns]
 "add" = "Thêm DNS giả"
