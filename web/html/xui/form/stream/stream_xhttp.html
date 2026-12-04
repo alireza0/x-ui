@@ -61,6 +61,19 @@
             v-if="inbound.stream.xhttp.mode === 'stream-up'">
             <a-input v-model.trim="inbound.stream.xhttp.extra.scStreamUpServerSecs"></a-input>
         </a-form-item>
+        <a-form-item>
+            <template slot="label">
+                <a-tooltip>
+                    <template slot="title">
+                        <span>{{ i18n "pages.inbounds.stream.xhttp.h2ParamsDesc" }}</span>
+                    </template>
+                    {{ i18n "pages.inbounds.stream.xhttp.h2Params" }} <a-icon type="question-circle"></a-icon>
+                </a-tooltip>
+            </template>
+            <a-textarea v-model="inbound.stream.xhttp.extra.h2Params" :auto-size="{ minRows: 2, maxRows: 10 }"
+                style="font-family: monospace; direction: ltr; text-align: left;"
+                placeholder='{"MaxConcurrentStreams": 250, "MaxReadFrameSize": 1048576}'></a-textarea>
+        </a-form-item>
         <a-form-item label='{{ i18n "pages.inbounds.stream.xhttp.paddingBytes" }}'>
             <a-input v-model.trim="inbound.stream.xhttp.extra.xPaddingBytes"></a-input>
         </a-form-item>

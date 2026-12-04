@@ -360,6 +360,8 @@
 "hostHeaderForbidden" = "Заголовок \"Host\" здесь не разрешён; используйте поле Host выше."
 "sessionIDTable" = "Алфавит Session ID"
 "sessionIDLength" = "Длина Session ID"
+"h2Params" = "Параметры HTTP/2"
+"h2ParamsDesc" = "Настройки HTTP/2 сервера в JSON, поля http.HTTP2Config из Go; время в наносекундах"
 
 [pages.inbounds.stream.tls]
 "sni" = "SNI"

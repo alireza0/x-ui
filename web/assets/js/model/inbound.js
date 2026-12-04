@@ -501,6 +501,8 @@ class XhttpExtraSettings extends XrayCommonClass {
         scStreamUpServerSecs = "",
         noSSEHeader = false,
         serverMaxHeaderBytes = 0,
+        // the server's HTTP/2 settings, Go's http.HTTP2Config, edited as JSON
+        h2Params = '',
         xPaddingBytes = "",
         xPaddingObfsMode = false,
         xPaddingKey = '',
@@ -529,6 +531,7 @@ class XhttpExtraSettings extends XrayCommonClass {
         this.scStreamUpServerSecs = scStreamUpServerSecs;
         this.noSSEHeader = noSSEHeader;
         this.serverMaxHeaderBytes = serverMaxHeaderBytes;
+        this.h2Params = h2Params && typeof h2Params === 'object' ? JSON.stringify(h2Params, null, 2) : (h2Params || '');
         this.xPaddingBytes = xPaddingBytes;
         this.xPaddingObfsMode = xPaddingObfsMode;
         this.xPaddingKey = xPaddingKey;
@@ -598,11 +601,18 @@ class XhttpExtraSettings extends XrayCommonClass {
         }
     }
 
+    // A JSON object typed in a form; one that does not parse is passed on as
+    // text, for the core to say why.
+    static jsonToObject(text) {
+        if (!text || !String(text).trim()) return undefined;
+        try { return JSON.parse(text); } catch (_) { return text; }
+    }
+
     static hasAnyMeaningfulValue(src) {
         if (!src || typeof src !== 'object') return false;
         const keys = [
             'headers',
-            'scMaxBufferedPosts', 'scStreamUpServerSecs', 'noSSEHeader', 'serverMaxHeaderBytes',
+            'scMaxBufferedPosts', 'scStreamUpServerSecs', 'noSSEHeader', 'serverMaxHeaderBytes', 'h2Params',
             'xPaddingBytes', 'xPaddingObfsMode', 'xPaddingKey', 'xPaddingHeader',
             'xPaddingPlacement', 'xPaddingMethod',
             'uplinkHTTPMethod', 'sessionIDPlacement', 'sessionIDKey', 'sessionIDTable', 'sessionIDLength',
@@ -622,6 +632,7 @@ class XhttpExtraSettings extends XrayCommonClass {
             scStreamUpServerSecs: json.scStreamUpServerSecs,
             noSSEHeader: json.noSSEHeader,
             serverMaxHeaderBytes: json.serverMaxHeaderBytes,
+            h2Params: json.h2Params,
             xPaddingBytes: json.xPaddingBytes,
             xPaddingObfsMode: json.xPaddingObfsMode,
             xPaddingKey: json.xPaddingKey,
@@ -690,6 +701,7 @@ class XhttpExtraSettings extends XrayCommonClass {
                 hKeepAlivePeriod: XrayCommonClass.shrinkObject(xmux.hKeepAlivePeriod),
             },
             serverMaxHeaderBytes: XrayCommonClass.shrinkObject(this.serverMaxHeaderBytes),
+            h2Params: XhttpExtraSettings.jsonToObject(this.h2Params),
         };
     }
 }
@@ -2471,6 +2483,8 @@ class Inbound extends XrayCommonClass {
         const extra = xhttpJson.extra || {};
         const cleaned = {};
         for (const [k, v] of Object.entries(extra)) {
+            // the server's own HTTP/2 settings mean nothing to a client
+            if (k === 'h2Params') continue;
             if (v === undefined || v === null) continue;
             if (typeof v === 'string' && v.length === 0) continue;
             if (typeof v === 'boolean' && v === false) continue;

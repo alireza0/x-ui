@@ -360,6 +360,8 @@
 "hostHeaderForbidden" = "\"Host\" header is not allowed here; use the Host field above."
 "sessionIDTable" = "Session ID Table"
 "sessionIDLength" = "Session ID Length"
+"h2Params" = "HTTP/2 Parameters"
+"h2ParamsDesc" = "The server's HTTP/2 settings as JSON, the fields of Go's http.HTTP2Config; times are in nanoseconds"
 
 [pages.inbounds.stream.tls]
 "sni" = "SNI"

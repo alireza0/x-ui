@@ -360,6 +360,8 @@
 "hostHeaderForbidden" = "此处不允许使用 \"Host\" 头；请使用上面的 Host 字段。"
 "sessionIDTable" = "Session ID 字符表"
 "sessionIDLength" = "Session ID 长度"
+"h2Params" = "HTTP/2 参数"
+"h2ParamsDesc" = "服务器的 HTTP/2 设置（JSON），即 Go http.HTTP2Config 的字段；时间单位为纳秒"
 
 [pages.inbounds.stream.tls]
 "sni" = "SNI"

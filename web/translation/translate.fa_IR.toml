@@ -360,6 +360,8 @@
 "hostHeaderForbidden" = "هدر «Host» در اینجا مجاز نیست؛ از فیلد Host بالا استفاده کنید."
 "sessionIDTable" = "جدول کاراکتر Session ID"
 "sessionIDLength" = "طول Session ID"
+"h2Params" = "پارامترهای HTTP/2"
+"h2ParamsDesc" = "تنظیمات HTTP/2 سرور به‌صورت JSON، فیلدهای http.HTTP2Config در Go؛ زمان‌ها به نانوثانیه"
 
 [pages.inbounds.stream.tls]
 "sni" = "SNI"

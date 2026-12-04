@@ -360,6 +360,8 @@
 "hostHeaderForbidden" = "Header \"Host\" không được phép ở đây; dùng trường Host phía trên."
 "sessionIDTable" = "Bảng ký tự Session ID"
 "sessionIDLength" = "Độ dài Session ID"
+"h2Params" = "Tham số HTTP/2"
+"h2ParamsDesc" = "Thiết lập HTTP/2 của máy chủ dạng JSON, các trường của http.HTTP2Config trong Go; thời gian tính bằng nano giây"
 
 [pages.inbounds.stream.tls]
 "sni" = "SNI"
