@@ -574,6 +574,10 @@
 "serviceConnection" = "اتصال به سرویس"
 "frontAddress" = "آدرس اتصال"
 "frontPort" = "پورت اتصال"
+"s3Endpoint" = "Endpoint"
+"s3Region" = "Region امضا"
+"s3Bucket" = "Bucket"
+"s3PathStyle" = "آدرس‌دهی Path-Style"
 
 [pages.inbounds.masque]
 "address" = "آدرس‌های تونل"

@@ -574,6 +574,10 @@
 "serviceConnection" = "到服务的连接"
 "frontAddress" = "连接地址"
 "frontPort" = "连接端口"
+"s3Endpoint" = "端点"
+"s3Region" = "签名区域"
+"s3Bucket" = "存储桶"
+"s3PathStyle" = "路径式寻址"
 
 [pages.inbounds.masque]
 "address" = "隧道地址"

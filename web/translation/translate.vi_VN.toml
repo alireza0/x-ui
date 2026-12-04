@@ -574,6 +574,10 @@
 "serviceConnection" = "Kết nối tới dịch vụ"
 "frontAddress" = "Địa chỉ kết nối"
 "frontPort" = "Cổng kết nối"
+"s3Endpoint" = "Endpoint"
+"s3Region" = "Vùng ký"
+"s3Bucket" = "Bucket"
+"s3PathStyle" = "Địa chỉ kiểu path"
 
 [pages.inbounds.masque]
 "address" = "Địa chỉ đường hầm"

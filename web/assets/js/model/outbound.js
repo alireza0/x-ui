@@ -1682,12 +1682,19 @@ class XDriveStreamSettings extends CommonClass {
         eagerWindowMs = 0,
         holeTimeoutMs = 0,
         template = '',
+        s3 = undefined,
         xmux = undefined,
         // an address and port to dial the storage service at instead
         frontAddress = '',
         frontPort = 0,
     } = {}) {
         super();
+        // an S3 bucket: endpoint, signing region, bucket and path-style
+        // addressing, which the core takes unless told otherwise
+        this.s3Endpoint = s3?.endpoint ?? '';
+        this.s3Region = s3?.region ?? '';
+        this.s3Bucket = s3?.bucket ?? '';
+        this.s3PathStyle = s3?.pathStyle ?? true;
         this.frontAddress = frontAddress;
         this.frontPort = frontPort;
         this.service = service;
@@ -1743,6 +1750,12 @@ class XDriveStreamSettings extends CommonClass {
             remoteFolder: this.remoteFolder,
             secrets: secrets.length > 0 ? secrets : undefined,
             template,
+            s3: this.service === 's3' ? {
+                endpoint: this.s3Endpoint,
+                region: this.s3Region || undefined,
+                bucket: this.s3Bucket,
+                pathStyle: this.s3PathStyle ? undefined : false,
+            } : undefined,
         };
         for (const key of ['segmentBytes', 'flushIntervalMs', 'pollIntervalMs', 'maxPollIntervalMs',
             'sessionTtlSeconds', 'concurrency', 'eagerWindowMs', 'holeTimeoutMs']) {

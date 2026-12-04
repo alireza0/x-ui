@@ -574,6 +574,10 @@
 "serviceConnection" = "Connection to the service"
 "frontAddress" = "Dial address"
 "frontPort" = "Dial port"
+"s3Endpoint" = "Endpoint"
+"s3Region" = "Signing Region"
+"s3Bucket" = "Bucket"
+"s3PathStyle" = "Path-Style Addressing"
 
 [pages.inbounds.masque]
 "address" = "Tunnel Addresses"

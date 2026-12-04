@@ -12,6 +12,7 @@
     </template>
     <a-select v-model="{{.}}.service" :dropdown-class-name="themeSwitcher.currentTheme">
         <a-select-option value="google-drive">Google Drive</a-select-option>
+        <a-select-option value="s3">S3</a-select-option>
         <a-select-option value="template">Template</a-select-option>
         <a-select-option value="local">Local</a-select-option>
     </a-select>
@@ -35,6 +36,29 @@
         <a-input-password v-model.trim="{{.}}.secrets[1]"></a-input-password>
     </a-form-item>
     <a-form-item label="Refresh Token">
+        <a-input-password v-model.trim="{{.}}.secrets[2]"></a-input-password>
+    </a-form-item>
+</template>
+<template v-if="{{.}}.service === 's3'">
+    <a-form-item label='{{ i18n "pages.inbounds.stream.xdrive.s3Endpoint" }}'>
+        <a-input v-model.trim="{{.}}.s3Endpoint" placeholder="https://s3.us-east-1.amazonaws.com"></a-input>
+    </a-form-item>
+    <a-form-item label='{{ i18n "pages.inbounds.stream.xdrive.s3Region" }}'>
+        <a-input v-model.trim="{{.}}.s3Region" placeholder="us-east-1"></a-input>
+    </a-form-item>
+    <a-form-item label='{{ i18n "pages.inbounds.stream.xdrive.s3Bucket" }}'>
+        <a-input v-model.trim="{{.}}.s3Bucket"></a-input>
+    </a-form-item>
+    <a-form-item label='{{ i18n "pages.inbounds.stream.xdrive.s3PathStyle" }}'>
+        <a-switch v-model="{{.}}.s3PathStyle"></a-switch>
+    </a-form-item>
+    <a-form-item label="Access Key ID">
+        <a-input v-model.trim="{{.}}.secrets[0]"></a-input>
+    </a-form-item>
+    <a-form-item label="Secret Access Key">
+        <a-input-password v-model.trim="{{.}}.secrets[1]"></a-input-password>
+    </a-form-item>
+    <a-form-item label="Session Token">
         <a-input-password v-model.trim="{{.}}.secrets[2]"></a-input-password>
     </a-form-item>
 </template>

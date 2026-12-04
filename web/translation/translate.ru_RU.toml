@@ -574,6 +574,10 @@
 "serviceConnection" = "Подключение к сервису"
 "frontAddress" = "Адрес подключения"
 "frontPort" = "Порт подключения"
+"s3Endpoint" = "Endpoint"
+"s3Region" = "Регион подписи"
+"s3Bucket" = "Bucket"
+"s3PathStyle" = "Адресация path-style"
 
 [pages.inbounds.masque]
 "address" = "Адреса туннеля"
