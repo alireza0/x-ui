@@ -728,11 +728,14 @@ class xHTTPStreamSettings extends XrayCommonClass {
         };
     }
 
-    // Xray-core refuses a header or cookie uplinkDataPlacement outside
-    // packet-up mode, so a value left over from that mode is not written.
+    // Xray-core refuses an uplinkDataPlacement other than auto, body, header
+    // and cookie, which an old share link can carry, and a header or cookie
+    // one outside packet-up mode, so neither is written.
     extraJson() {
         const extra = this.extra.toJson();
-        if (this.mode !== 'packet-up' && ['header', 'cookie'].includes(extra.uplinkDataPlacement)) {
+        const placement = extra.uplinkDataPlacement;
+        if (placement !== undefined && !['auto', 'body', 'header', 'cookie'].includes(placement)
+            || this.mode !== 'packet-up' && ['header', 'cookie'].includes(placement)) {
             delete extra.uplinkDataPlacement;
         }
         return extra;

@@ -14,14 +14,14 @@ import (
 // TLS settings.
 func CheckOutboundTLS(stream string) error {
 	var parsed struct {
-		TLSSettings struct {
-			AllowInsecure bool `json:"allowInsecure"`
-		} `json:"tlsSettings"`
+		TLSSettings map[string]any `json:"tlsSettings"`
 	}
 	if stream == "" || json.Unmarshal([]byte(stream), &parsed) != nil {
 		return nil
 	}
-	if parsed.TLSSettings.AllowInsecure {
+	// the core reads only a bool, and refuses true; a string such as the
+	// "1" share links use does not even load
+	if value, ok := parsed.TLSSettings["allowInsecure"]; ok && value != false && value != nil {
 		return common.NewError(`Xray-core removed TLS "allowInsecure", use "pinnedPeerCertSha256" or "verifyPeerCertByName"`)
 	}
 	return nil

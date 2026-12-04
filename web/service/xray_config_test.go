@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/alireza0/x-ui/database"
@@ -107,5 +108,36 @@ func TestXrayConfigSortsUDPMasks(t *testing.T) {
 	}
 	if checked != 2 {
 		t.Fatalf("checked %d of the 2 seeded streams", checked)
+	}
+}
+
+// An inbound or outbound saved through the API, or imported from an older
+// panel, reaches the running core as saved, so it is normalized on save.
+func TestSaveNormalizesStreams(t *testing.T) {
+	newSettingService(t)
+	stale := `{"network":"kcp","finalmask":{"udp":[{"type":"xdns","settings":{}},{"type":"salamander","settings":{"password":"x"}}]}}`
+	// disabled, as no Xray runs here to take it through the API
+	inbound, _, err := (&InboundService{}).AddInbound(&model.Inbound{UserId: 1, Port: 1001, Tag: "kcp", Protocol: model.VLESS, Enable: false,
+		Settings: `{"clients":[],"decryption":"none"}`, StreamSettings: stale})
+	if err != nil {
+		t.Fatalf("AddInbound: %v", err)
+	}
+	outbound, _, err := (&OutboundService{}).AddOutbound(&model.Outbound{Tag: "hy", Protocol: "hysteria", Settings: `{}`,
+		StreamSettings: `{"network":"xhttp","xhttpSettings":{"mode":"auto","extra":{"uplinkDataPlacement":"query"}}}`})
+	if err != nil {
+		t.Fatalf("AddOutbound: %v", err)
+	}
+	var stream struct {
+		Finalmask struct {
+			UDP []struct {
+				Type string `json:"type"`
+			} `json:"udp"`
+		} `json:"finalmask"`
+	}
+	if err := json.Unmarshal([]byte(inbound.StreamSettings), &stream); err != nil || stream.Finalmask.UDP[1].Type != "xdns" {
+		t.Fatalf("inbound saved unsorted: %s", inbound.StreamSettings)
+	}
+	if strings.Contains(outbound.StreamSettings, "query") {
+		t.Fatalf("outbound saved with a refused placement: %s", outbound.StreamSettings)
 	}
 }

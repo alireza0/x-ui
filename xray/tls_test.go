@@ -3,8 +3,13 @@ package xray
 import "testing"
 
 func TestCheckOutboundTLS(t *testing.T) {
-	if CheckOutboundTLS(`{"security":"tls","tlsSettings":{"allowInsecure":true}}`) == nil {
-		t.Fatal("allowInsecure was accepted")
+	for _, stream := range []string{
+		`{"security":"tls","tlsSettings":{"allowInsecure":true}}`,
+		`{"security":"tls","tlsSettings":{"allowInsecure":"1"}}`,
+	} {
+		if CheckOutboundTLS(stream) == nil {
+			t.Fatalf("%s was accepted", stream)
+		}
 	}
 	for _, stream := range []string{
 		``,

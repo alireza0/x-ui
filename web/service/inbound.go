@@ -177,6 +177,9 @@ func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, boo
 	if err = xray.CheckXDriveInbound(string(inbound.Protocol), inbound.Settings, inbound.StreamSettings); err != nil {
 		return inbound, false, err
 	}
+	// an import or the API can bring masks or placements the core refuses,
+	// and the running core gets this stream as it is saved
+	inbound.StreamSettings = xray.NormalizeStreamJSON(inbound.StreamSettings)
 
 	clients, err := s.GetClients(inbound)
 	if err != nil {
@@ -325,6 +328,9 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 	if err = xray.CheckXDriveInbound(string(inbound.Protocol), inbound.Settings, inbound.StreamSettings); err != nil {
 		return inbound, false, err
 	}
+	// an import or the API can bring masks or placements the core refuses,
+	// and the running core gets this stream as it is saved
+	inbound.StreamSettings = xray.NormalizeStreamJSON(inbound.StreamSettings)
 
 	oldInbound, err := s.GetInbound(inbound.Id)
 	if err != nil {

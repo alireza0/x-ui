@@ -228,9 +228,9 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 			delete(stream, "externalProxy")
 			// Port hopping is client-only now; the range only feeds share links.
 			xray.TakeUDPHop(stream)
-			// an inbound imported from an older panel may keep an order the
-			// core refuses
-			xray.SortUDPMasks(stream)
+			// a stream saved by an older panel may keep masks or placements
+			// the core refuses
+			xray.NormalizeStream(stream)
 
 			newStream, err := json.MarshalIndent(stream, "", "  ")
 			if err != nil {
@@ -251,7 +251,7 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 	}
 	for _, outbound := range outbounds {
 		stream := map[string]any{}
-		if outbound.StreamSettings != "" && json.Unmarshal([]byte(outbound.StreamSettings), &stream) == nil && xray.SortUDPMasks(stream) {
+		if outbound.StreamSettings != "" && json.Unmarshal([]byte(outbound.StreamSettings), &stream) == nil && xray.NormalizeStream(stream) {
 			if sorted, err := json.Marshal(stream); err == nil {
 				outbound.StreamSettings = string(sorted)
 			}

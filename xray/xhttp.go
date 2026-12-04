@@ -41,8 +41,9 @@ func mapOf(value any) map[string]any {
 }
 
 // FixUplinkDataPlacement removes an XHTTP "uplinkDataPlacement" Xray-core
-// refuses, which keeps all of Xray from starting: "query", which the inbound
-// form offered up to v1.15.0, and "header" or "cookie" outside packet-up mode.
+// refuses, which keeps all of Xray from starting: anything but auto, body,
+// header and cookie, such as the "query" the inbound form offered up to
+// v1.15.0, and "header" or "cookie" outside packet-up mode.
 // The core then uses its default, "auto". It reports whether anything changed.
 func FixUplinkDataPlacement(stream map[string]any) bool {
 	xhttp, _ := stream["xhttpSettings"].(map[string]any)
@@ -50,23 +51,24 @@ func FixUplinkDataPlacement(stream map[string]any) bool {
 		return false
 	}
 	extra := mapOf(xhttp["extra"])
+	// the core overwrites a "mode" in "extra" with the outer one
 	mode, _ := xhttp["mode"].(string)
-	if extraMode, ok := extra["mode"].(string); ok && extraMode != "" {
-		mode = extraMode
-	}
 	changed := false
 	for _, settings := range []map[string]any{xhttp, extra} {
 		if settings == nil {
 			continue
 		}
-		switch settings["uplinkDataPlacement"] {
-		case "query":
+		placement, ok := settings["uplinkDataPlacement"]
+		if !ok {
+			continue
+		}
+		switch placement {
+		case "", "auto", "body":
+			continue
 		case "header", "cookie":
 			if mode == "packet-up" {
 				continue
 			}
-		default:
-			continue
 		}
 		delete(settings, "uplinkDataPlacement")
 		changed = true
