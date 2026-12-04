@@ -527,6 +527,13 @@
 "xmcHostnameDesc" = "Адрес сервера, который клиент указывает в рукопожатии Minecraft; пусто — реальный адрес"
 "bbrProfile" = "Профиль BBR"
 "bbrProfileDesc" = "Пресет BBR, применяется всякий раз, когда перегрузкой управляет BBR: с bbr, с brutal при откате на BBR и по умолчанию в XHTTP/3"
+"reuse" = "Повтор"
+"transform" = "Преобразование"
+"capture" = "Сохранить как"
+"mode" = "Режим"
+"packetSize" = "Размер пакета"
+"lengths" = "Длины"
+"delays" = "Задержки"
 
 [pages.inbounds.stream.hysteria]
 "authPassword" = "Пароль аутентификации"

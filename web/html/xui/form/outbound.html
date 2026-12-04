@@ -926,6 +926,12 @@
                     <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.maxSplit" }}'>
                         <a-input v-model.trim="mask.settings.maxSplit" placeholder="3-6" />
                     </a-form-item>
+                    <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.lengths" }}'>
+                        <a-input v-model.trim="mask.settings.lengths" placeholder="1-3, 100-200" />
+                    </a-form-item>
+                    <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.delays" }}'>
+                        <a-input v-model.trim="mask.settings.delays" placeholder="0, 10-20" />
+                    </a-form-item>
                 </template>
                 <template v-if="mask.type === 'sudoku'">
                     <a-form-item label='{{ i18n "password" }}'>
@@ -973,25 +979,24 @@
             @change="(type) => mask.settings = mask._getDefaultSettings(type, {})"
             :dropdown-class-name="themeSwitcher.currentTheme">
             <a-select-option value="udphop">UDP Hop</a-select-option>
-            <template v-if="outbound.protocol === Protocols.Hysteria">
-                <a-select-option value="salamander">Salamander (Hysteria2)</a-select-option>
-                <a-select-option value="realm">Realm</a-select-option>
-            </template>
-            <template v-else>
-                <a-select-option value="mkcp-legacy">mKCP Legacy</a-select-option>
-                <a-select-option v-if="outbound.stream.network === 'kcp'" value="xdns">xDNS</a-select-option>
-                <a-select-option value="xicmp">xICMP</a-select-option>
-                <a-select-option value="header-custom">Header Custom</a-select-option>
-                <a-select-option value="noise">Noise</a-select-option>
-                <a-select-option value="salamander">Salamander</a-select-option>
-                <a-select-option value="sudoku">Sudoku</a-select-option>
-            </template>
+            <!-- the core takes every UDP mask on every UDP transport; mkcp-legacy is mKCP's own -->
+            <a-select-option value="salamander">Salamander</a-select-option>
+            <a-select-option value="realm">Realm</a-select-option>
+            <a-select-option v-if="outbound.stream.network === 'kcp'" value="mkcp-legacy">mKCP Legacy</a-select-option>
+            <a-select-option value="xdns">xDNS</a-select-option>
+            <a-select-option value="xicmp">xICMP</a-select-option>
+            <a-select-option value="header-custom">Header Custom</a-select-option>
+            <a-select-option value="noise">Noise</a-select-option>
+            <a-select-option value="sudoku">Sudoku</a-select-option>
         </a-select>
         </a-form-item>
         <a-form-item label='{{ i18n "password" }}'
         v-if="['salamander', 'sudoku'].includes(mask.type)">
         <a-input v-model.trim="mask.settings.password"
             placeholder='{{ i18n "pages.inbounds.stream.finalmask.obfuscationPassword" }}'></a-input>
+        </a-form-item>
+        <a-form-item v-if="mask.type === 'salamander'" label='{{ i18n "pages.inbounds.stream.finalmask.packetSize" }}'>
+            <a-input v-model.trim="mask.settings.packetSize" placeholder="1200-1400"></a-input>
         </a-form-item>
         <template v-if="mask.type === 'mkcp-legacy'">
             {{template "form/mkcpLegacyFields" "mask"}}
@@ -1087,6 +1092,13 @@
             </a-form-item>
         </template>
         <template v-if="mask.type === 'header-custom'">
+            <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.mode" }}'>
+                <a-select v-model="mask.settings.mode" :dropdown-class-name="themeSwitcher.currentTheme">
+                    <a-select-option value="">Default (prefix)</a-select-option>
+                    <a-select-option value="prefix">prefix</a-select-option>
+                    <a-select-option value="standalone">standalone</a-select-option>
+                </a-select>
+            </a-form-item>
             <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.client" }}'>
                 <a-icon type="plus" type="primary" size="small" @click="mask.settings.client.push(UdpMask.customItemForForm())" />
             </a-form-item>

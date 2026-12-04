@@ -48,7 +48,20 @@
     <a-radio-group :value="{{.}}.kind" @change="e => UdpMask.setCustomItemKind({{.}}, e.target.value)" button-style="solid">
         <a-radio-button value="packet">{{ i18n "pages.inbounds.stream.finalmask.fixed" }}</a-radio-button>
         <a-radio-button value="rand">{{ i18n "pages.inbounds.stream.finalmask.random" }}</a-radio-button>
+        <a-radio-button value="reuse">{{ i18n "pages.inbounds.stream.finalmask.reuse" }}</a-radio-button>
+        <a-radio-button value="transform">{{ i18n "pages.inbounds.stream.finalmask.transform" }}</a-radio-button>
     </a-radio-group>
+</a-form-item>
+<a-form-item v-if="{{.}}.kind === 'packet' || {{.}}.kind === 'rand'" label='{{ i18n "pages.inbounds.stream.finalmask.capture" }}'>
+    <a-input v-model.trim="{{.}}.capture" placeholder="name"></a-input>
+</a-form-item>
+<a-form-item v-if="{{.}}.kind === 'reuse'" label='{{ i18n "pages.inbounds.stream.finalmask.reuse" }}'>
+    <a-input v-model.trim="{{.}}.reuse" placeholder="name"></a-input>
+</a-form-item>
+<a-form-item v-if="{{.}}.kind === 'transform'" label='{{ i18n "pages.inbounds.stream.finalmask.transform" }}'>
+    <a-textarea v-model="{{.}}.transform" :auto-size="{ minRows: 3, maxRows: 12 }"
+        style="font-family: monospace; direction: ltr; text-align: left;"
+        placeholder='{"op": "...", "args": [...]}'></a-textarea>
 </a-form-item>
 <template v-if="{{.}}.kind === 'rand'">
     <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.rand" }}'>
@@ -58,7 +71,7 @@
         <a-input v-model.trim="{{.}}.randRange" placeholder="0-255"></a-input>
     </a-form-item>
 </template>
-<template v-else>
+<template v-else-if="{{.}}.kind === 'packet'">
     <a-form-item label='{{ i18n "pages.xray.outbound.type" }}'>
         <a-select v-model="{{.}}.type" :dropdown-class-name="themeSwitcher.currentTheme">
             <a-select-option value="array">Array</a-select-option>

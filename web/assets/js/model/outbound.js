@@ -976,8 +976,7 @@ class UdpMask extends CommonClass {
     _getDefaultSettings(type, settings = {}) {
         switch (type) {
             case 'salamander':
-                // "packetSize" (Gecko) has no field in the form, keep it as saved
-                return { ...settings, password: settings.password || '' };
+                return { ...settings, password: settings.password || '', packetSize: settings.packetSize ?? '' };
             case 'mkcp-legacy':
                 // no header: "value" is the AES-128-GCM password, empty for the
                 // original mKCP format; header "dns": "value" is the domain
@@ -994,9 +993,9 @@ class UdpMask extends CommonClass {
                     remotePorts: settings.remotePorts ?? '',
                 };
             case 'header-custom':
-                // "mode" has no field in the form, keep it as saved
                 return {
                     ...settings,
+                    mode: settings.mode || '',
                     client: (settings.client || []).map(i => UdpMask.customItemForForm(i)),
                     server: (settings.server || []).map(i => UdpMask.customItemForForm(i)),
                 };
@@ -1143,9 +1142,14 @@ class UdpMask extends CommonClass {
     // fields the form edits are filled back in with the form's defaults. "kind"
     // only lives in the form: a fixed "packet" or "rand" random bytes.
     static customItemForForm(item = {}) {
+        const kind = item.kind ?? (item.reuse ? 'reuse' : item.transform ? 'transform' : Number(item.rand) > 0 ? 'rand' : 'packet');
         return {
             ...item,
-            kind: item.kind ?? (Number(item.rand) > 0 ? 'rand' : 'packet'),
+            kind,
+            capture: item.capture ?? '',
+            reuse: item.reuse ?? '',
+            // edited as JSON text: an operation and its arguments
+            transform: item.transform && typeof item.transform === 'object' ? JSON.stringify(item.transform, null, 2) : (item.transform ?? ''),
             delay: item.delay ?? 0,
             rand: item.rand ?? 0,
             randRange: item.randRange ?? '0-255',
@@ -1158,13 +1162,18 @@ class UdpMask extends CommonClass {
     // takes only one of them.
     static setCustomItemKind(item, kind) {
         item.kind = kind;
-        if (kind === 'rand') {
+        if (kind !== 'packet') {
             item.type = 'array';
             item.packet = [];
-        } else {
+        }
+        if (kind !== 'rand') {
             item.rand = 0;
             item.randRange = '0-255';
         }
+        if (kind !== 'reuse') item.reuse = '';
+        if (kind !== 'transform') item.transform = '';
+        // only a packet or random bytes can be captured for a later reuse
+        if (kind === 'reuse' || kind === 'transform') item.capture = '';
     }
 
     static noiseItemForForm(item = {}) {
@@ -1188,6 +1197,10 @@ class UdpMask extends CommonClass {
         const out = {};
         for (const key of ['capture', 'reuse', 'transform']) {
             if (item[key]) out[key] = item[key];
+        }
+        if (typeof out.transform === 'string') {
+            // a transform that does not parse is passed on, for the core to say why
+            try { out.transform = JSON.parse(out.transform); } catch (_) { }
         }
         const packet = item.packet ?? '';
         const hasPacket = Array.isArray(packet) ? packet.length > 0 : String(packet) !== '';
@@ -1311,6 +1324,11 @@ class UdpMask extends CommonClass {
             // the form edits the tables as text; the core takes a list
             settings = { ...settings, customTables: UdpMask.listToJson(settings.customTables) };
         }
+        if (this.type === 'salamander' || this.type === 'header-custom') {
+            settings = { ...settings };
+            if (!settings.packetSize) delete settings.packetSize;
+            if (!settings.mode) delete settings.mode;
+        }
         return {
             type: this.type,
             settings: CommonClass.shrinkObject(settings)
@@ -1353,9 +1371,11 @@ class TcpMask extends CommonClass {
                     profiles: settings.profiles || [],
                 };
             case 'fragment':
-                // "lengths" and "delays" have no field in the form, keep them as saved
+                // "lengths" and "delays" are edited as comma separated ranges
                 return {
                     ...settings,
+                    lengths: Array.isArray(settings.lengths) ? settings.lengths.join(', ') : (settings.lengths || ''),
+                    delays: Array.isArray(settings.delays) ? settings.delays.join(', ') : (settings.delays || ''),
                     packets: settings.packets || 'tlshello',
                     length: settings.length || '100-200',
                     delay: settings.delay || '10-20',
@@ -1410,6 +1430,14 @@ class TcpMask extends CommonClass {
         if (this.type === 'sudoku') {
             // the form edits the tables as text; the core takes a list
             settings = { ...settings, customTables: UdpMask.listToJson(settings.customTables) };
+        }
+        if (this.type === 'fragment') {
+            const ranges = value => {
+                const list = UdpMask.listToJson(value);
+                return list ? list.map(r => /^\d+$/.test(r) ? Number(r) : r) : undefined;
+            };
+            settings = { ...settings, lengths: ranges(settings.lengths), delays: ranges(settings.delays) };
+            if (!settings.maxSplit) delete settings.maxSplit;
         }
         return {
             type: this.type,

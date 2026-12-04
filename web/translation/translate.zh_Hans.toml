@@ -527,6 +527,13 @@
 "xmcHostnameDesc" = "客户端在 Minecraft 握手中填写的服务器地址；留空则使用真实地址"
 "bbrProfile" = "BBR 配置"
 "bbrProfileDesc" = "BBR 预设，在由 BBR 控制拥塞时生效：选择 bbr 时、brutal 回退到 BBR 时，以及 XHTTP/3 默认情况下"
+"reuse" = "复用"
+"transform" = "变换"
+"capture" = "捕获为"
+"mode" = "模式"
+"packetSize" = "数据包大小"
+"lengths" = "长度列表"
+"delays" = "延迟列表"
 
 [pages.inbounds.stream.hysteria]
 "authPassword" = "认证密码"

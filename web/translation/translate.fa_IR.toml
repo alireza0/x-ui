@@ -527,6 +527,13 @@
 "xmcHostnameDesc" = "آدرس سروری که کلاینت در handshake ماینکرافت می‌فرستد؛ خالی یعنی آدرس واقعی"
 "bbrProfile" = "پروفایل BBR"
 "bbrProfileDesc" = "پیش‌تنظیم BBR که هر جا BBR کنترل ازدحام را بر عهده دارد استفاده می‌شود: با bbr، با brutal وقتی به BBR برمی‌گردد، و به‌صورت پیش‌فرض در XHTTP/3"
+"reuse" = "استفاده مجدد"
+"transform" = "تبدیل"
+"capture" = "ذخیره با نام"
+"mode" = "حالت"
+"packetSize" = "اندازه بسته"
+"lengths" = "طول‌ها"
+"delays" = "تأخیرها"
 
 [pages.inbounds.stream.hysteria]
 "authPassword" = "رمز احراز هویت"

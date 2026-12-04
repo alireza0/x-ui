@@ -527,6 +527,13 @@
 "xmcHostnameDesc" = "The server address the client puts in its Minecraft handshake; empty uses the real one"
 "bbrProfile" = "BBR Profile"
 "bbrProfileDesc" = "Preset for BBR, used whenever BBR controls congestion: with bbr, with brutal when it falls back to BBR, and by default on XHTTP/3"
+"reuse" = "Reuse"
+"transform" = "Transform"
+"capture" = "Capture as"
+"mode" = "Mode"
+"packetSize" = "Packet Size"
+"lengths" = "Lengths"
+"delays" = "Delays"
 
 [pages.inbounds.stream.hysteria]
 "authPassword" = "Auth Password"
