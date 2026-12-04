@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/xtls/xray-core/common/protocol"
+	"github.com/xtls/xray-core/proxy/vless"
 )
 
 // A payload built from a model.Client keeps its Go types; one read back out of
@@ -177,5 +178,45 @@ func TestUserAccountsBecomeMemoryUsers(t *testing.T) {
 		if _, err := u.ToMemoryUser(); err != nil {
 			t.Errorf("%s: %v", proto, err)
 		}
+	}
+}
+
+// A user added to the running core gets the account the config would give
+// it: the panel's udp443 flow is the core's vision, and a reverse proxy
+// keeps its tag and its sniffing.
+func TestUserAccountVLESS(t *testing.T) {
+	var reverse map[string]any
+	json.Unmarshal([]byte(`{"tag":"r-in","sniffing":{"enabled":true,"destOverride":["http","tls"]}}`), &reverse)
+	message, err := userAccount("vless", map[string]any{
+		"email": "e", "id": "11111111-2222-3333-4444-555555555555", "flow": "xtls-rprx-vision-udp443", "reverse": reverse,
+	})
+	if err != nil {
+		t.Fatalf("userAccount: %v", err)
+	}
+	instance, err := message.GetInstance()
+	if err != nil {
+		t.Fatal(err)
+	}
+	account := instance.(*vless.Account)
+	if account.Flow != "xtls-rprx-vision" {
+		t.Errorf("flow = %q", account.Flow)
+	}
+	if account.Reverse == nil || account.Reverse.Tag != "r-in" || account.Reverse.Sniffing == nil || !account.Reverse.Sniffing.Enabled {
+		t.Errorf("reverse = %v", account.Reverse)
+	}
+}
+
+// Users come from stored settings, where any key may be missing; a
+// Shadowsocks user without "cipher" used to panic.
+func TestUserAccountMissingKeys(t *testing.T) {
+	for _, protocol := range []string{"vmess", "vless", "trojan", "shadowsocks", "hysteria", "masque"} {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("%s panicked: %v", protocol, r)
+				}
+			}()
+			userAccount(protocol, map[string]any{"email": "e"})
+		}()
 	}
 }

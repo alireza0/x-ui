@@ -470,12 +470,17 @@ func (s *InboundService) updateClientTraffics(tx *gorm.DB, oldInbound *model.Inb
 // inbound's decoded settings, needed for the Shadowsocks cipher.
 func xrayUserPayload(settings map[string]interface{}, client *model.Client) map[string]interface{} {
 	cipher, _ := settings["method"].(string)
-	return map[string]interface{}{
+	flow := client.Flow
+	// as in the config: the core knows only vision, udp443 is the panel's
+	if flow == "xtls-rprx-vision-udp443" {
+		flow = "xtls-rprx-vision"
+	}
+	payload := map[string]interface{}{
 		"email":        client.Email,
 		"id":           client.ID,
 		"auth":         client.Auth,
 		"pass":         client.Pass,
-		"flow":         client.Flow,
+		"flow":         flow,
 		"password":     client.Password,
 		"cipher":       cipher,
 		"publicKey":    client.PublicKey,
@@ -483,6 +488,14 @@ func xrayUserPayload(settings map[string]interface{}, client *model.Client) map[
 		"allowedIPs":   client.AllowedIPs,
 		"keepAlive":    client.KeepAlive,
 	}
+	if client.Reverse != nil && client.Reverse.Tag != "" {
+		reverse := map[string]interface{}{"tag": client.Reverse.Tag}
+		if len(client.Reverse.Sniffing) > 0 {
+			reverse["sniffing"] = client.Reverse.Sniffing
+		}
+		payload["reverse"] = reverse
+	}
+	return payload
 }
 
 func (s *InboundService) AddInboundClient(data *model.Inbound) (bool, error) {
@@ -1125,7 +1138,7 @@ func (s *InboundService) autoRenewClients(tx *gorm.DB) (bool, int64, error) {
 							}{
 								protocol: string(inbounds[inbound_index].Protocol),
 								tag:      inbounds[inbound_index].Tag,
-								client:   c,
+								client:   xrayUserPayload(settings, clientOf(c)),
 							})
 					}
 					clients[client_index] = interface{}(c)
@@ -1593,4 +1606,13 @@ func checkInboundForCore(inbound *model.Inbound) error {
 		return err
 	}
 	return xray.CheckInboundForCore(config)
+}
+
+// clientOf reads a client as stored in an inbound's settings.
+func clientOf(raw map[string]interface{}) *model.Client {
+	client := &model.Client{}
+	if data, err := json.Marshal(raw); err == nil {
+		json.Unmarshal(data, client)
+	}
+	return client
 }

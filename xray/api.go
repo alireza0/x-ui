@@ -200,7 +200,7 @@ func (x *XrayAPI) AddUser(Protocol string, inboundTag string, user map[string]in
 		Tag: inboundTag,
 		Operation: serial.ToTypedMessage(&command.AddUserOperation{
 			User: &protocol.User{
-				Email:   user["email"].(string),
+				Email:   userString(user, "email"),
 				Account: account,
 			},
 		}),
@@ -215,12 +215,16 @@ func userAccount(Protocol string, user map[string]interface{}) (*serial.TypedMes
 	switch Protocol {
 	case "vmess":
 		account = serial.ToTypedMessage(&vmess.Account{
-			Id: user["id"].(string),
+			Id: userString(user, "id"),
 		})
 	case "vless":
+		flow := userString(user, "flow")
+		if flow == "xtls-rprx-vision-udp443" {
+			flow = "xtls-rprx-vision"
+		}
 		vlessAccount := &vless.Account{
-			Id:   user["id"].(string),
-			Flow: user["flow"].(string),
+			Id:   userString(user, "id"),
+			Flow: flow,
 		}
 		// Add testseed if provided
 		if testseedVal, ok := user["testseed"]; ok {
@@ -244,19 +248,32 @@ func userAccount(Protocol string, user map[string]interface{}) (*serial.TypedMes
 				vlessAccount.Testpre = testpre
 			}
 		}
-		if reverse, ok := user["reverse"].(map[string]interface{}); ok {
-			vlessAccount.Reverse = &vless.Reverse{
-				Tag: reverse["tag"].(string),
+		if reverse, ok := user["reverse"]; ok && reverse != nil {
+			// built as the config builds it, sniffing included
+			raw, err := json.Marshal(reverse)
+			if err != nil {
+				return nil, err
+			}
+			config := new(conf.VLessReverseConfig)
+			if err := json.Unmarshal(raw, config); err != nil {
+				return nil, err
+			}
+			if config.Tag != "" {
+				built, err := config.Build()
+				if err != nil {
+					return nil, err
+				}
+				vlessAccount.Reverse = built
 			}
 		}
 		account = serial.ToTypedMessage(vlessAccount)
 	case "trojan":
 		account = serial.ToTypedMessage(&trojan.Account{
-			Password: user["password"].(string),
+			Password: userString(user, "password"),
 		})
 	case "shadowsocks":
 		var ssCipherType shadowsocks.CipherType
-		switch user["cipher"].(string) {
+		switch userString(user, "cipher") {
 		case "aes-128-gcm":
 			ssCipherType = shadowsocks.CipherType_AES_128_GCM
 		case "aes-256-gcm":
@@ -271,21 +288,21 @@ func userAccount(Protocol string, user map[string]interface{}) (*serial.TypedMes
 
 		if ssCipherType != shadowsocks.CipherType_UNKNOWN {
 			account = serial.ToTypedMessage(&shadowsocks.Account{
-				Password:   user["password"].(string),
+				Password:   userString(user, "password"),
 				CipherType: ssCipherType,
 			})
 		} else {
 			account = serial.ToTypedMessage(&shadowsocks_2022.Account{
-				Key: user["password"].(string),
+				Key: userString(user, "password"),
 			})
 		}
 	case "hysteria":
 		account = serial.ToTypedMessage(&hysteriaAccount.Account{
-			Auth: user["auth"].(string),
+			Auth: userString(user, "auth"),
 		})
 	case "masque":
 		account = serial.ToTypedMessage(&masque.Account{
-			Password: user["pass"].(string),
+			Password: userString(user, "pass"),
 		})
 	case "wireguard":
 		peer, err := wireguardPeerConfig(user)
@@ -303,6 +320,13 @@ func userAccount(Protocol string, user map[string]interface{}) (*serial.TypedMes
 // expects. The panel stores keys base64 while the core wants them hex, and the
 // server matches an incoming address against a peer's allowed IPs, so a peer
 // without them could never be attributed to a user.
+// userString reads a string from a user map, or "" when it is missing:
+// the maps come from stored settings, where any key may be absent.
+func userString(user map[string]interface{}, key string) string {
+	value, _ := user[key].(string)
+	return value
+}
+
 func wireguardPeerConfig(user map[string]interface{}) (*wireguard.PeerConfig, error) {
 	publicKey, _ := user["publicKey"].(string)
 	if publicKey == "" {

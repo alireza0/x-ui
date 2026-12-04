@@ -189,3 +189,22 @@ func TestSaveRefusesWhatTheCoreRefuses(t *testing.T) {
 		t.Fatal("a refused template was saved")
 	}
 }
+
+// A client added to the running core, from the form or by automatic renewal
+// out of stored settings, gets the flow and reverse the config gives it.
+func TestXrayUserPayload(t *testing.T) {
+	var stored map[string]interface{}
+	json.Unmarshal([]byte(`{"email":"e","id":"11111111-2222-3333-4444-555555555555","flow":"xtls-rprx-vision-udp443",
+		"reverse":{"tag":"r-in"},"enable":true,"totalGB":0}`), &stored)
+	payload := xrayUserPayload(map[string]interface{}{"decryption": "none"}, clientOf(stored))
+	if payload["flow"] != "xtls-rprx-vision" {
+		t.Errorf("flow = %v", payload["flow"])
+	}
+	if reverse, _ := payload["reverse"].(map[string]interface{}); reverse["tag"] != "r-in" {
+		t.Errorf("reverse = %v", payload["reverse"])
+	}
+	ss := xrayUserPayload(map[string]interface{}{"method": "aes-256-gcm"}, clientOf(map[string]interface{}{"email": "s", "password": "p"}))
+	if ss["cipher"] != "aes-256-gcm" || ss["password"] != "p" {
+		t.Errorf("shadowsocks payload = %v", ss)
+	}
+}
