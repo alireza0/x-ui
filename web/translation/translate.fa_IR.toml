@@ -247,8 +247,6 @@
 "interval" = "بازه"
 "noises" = "نویزها"
 "responseType" = "نوع پاسخ"
-"nonIPQueries" = "کوئری‌های غیر IP"
-"blockTypes" = "نوع‌های مسدودشده"
 "inboundTag" = "برچسب ورودی"
 "version" = "نسخه"
 "uploadSpeed" = "سرعت آپلود"
@@ -281,6 +279,10 @@
 "pinnedSha256" = "اثرانگشت SHA256 را وارد کنید (base64)"
 "customResponseData" = "پاسخ دلخواه"
 "customResponseDataDesc" = "Base64 بایت‌هایی که پیش از بستن اتصال برگردانده می‌شوند، مثلاً یک پاسخ خام HTTP"
+"dnsRules" = "قوانین"
+"dnsAction" = "عملکرد"
+"dnsQType" = "نوع‌های Query"
+"dnsRCode" = "کد پاسخ"
 
 [pages.client]
 "add" = "کاربر جدید"

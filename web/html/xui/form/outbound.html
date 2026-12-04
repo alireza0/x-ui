@@ -152,6 +152,30 @@
     <a-form-item label='{{ i18n "pages.outbounds.inboundTag" }}'>
         <a-input v-model.trim="outbound.settings.inboundTag"></a-input>
     </a-form-item>
+    <a-form-item label='Sniffing'>
+        <a-switch v-model="outbound.settings.sniffing.enabled"></a-switch>
+    </a-form-item>
+    <template v-if="outbound.settings.sniffing.enabled">
+        <a-form-item :wrapper-col="{span:24}">
+            <a-checkbox-group v-model="outbound.settings.sniffing.destOverride">
+                <a-checkbox v-for="key,value in SNIFFING_OPTION" :value="key">[[ value ]]</a-checkbox>
+            </a-checkbox-group>
+        </a-form-item>
+        <a-form-item label="Metadata Only">
+            <a-switch v-model="outbound.settings.sniffing.metadataOnly"></a-switch>
+        </a-form-item>
+        <a-form-item label="Route Only">
+            <a-switch v-model="outbound.settings.sniffing.routeOnly"></a-switch>
+        </a-form-item>
+        <a-form-item label='{{ i18n "pages.inbounds.stream.sniffing.ipsExcluded" }}'>
+            <a-select mode="tags" v-model="outbound.settings.sniffing.ipsExcluded" :token-separators="[',', ' ']"
+                :dropdown-class-name="themeSwitcher.currentTheme"></a-select>
+        </a-form-item>
+        <a-form-item label='{{ i18n "pages.inbounds.stream.sniffing.domainsExcluded" }}'>
+            <a-select mode="tags" v-model="outbound.settings.sniffing.domainsExcluded" :token-separators="[',', ' ']"
+                :dropdown-class-name="themeSwitcher.currentTheme"></a-select>
+        </a-form-item>
+    </template>
 </template>
 
 <!-- dns settings -->
@@ -161,14 +185,32 @@
             <a-select-option v-for="s in ['udp','tcp']" :value="s">[[ s ]]</a-select-option>
         </a-select>
     </a-form-item>
-    <a-form-item label='{{ i18n "pages.outbounds.nonIPQueries" }}'>
-        <a-select v-model="outbound.settings.nonIPQuery" :dropdown-class-name="themeSwitcher.currentTheme">
-            <a-select-option v-for="s in ['drop','skip']" :value="s">[[ s ]]</a-select-option>
-        </a-select>
+    <!-- the first rule matching a query's type and domain answers it -->
+    <a-form-item label='{{ i18n "pages.outbounds.dnsRules" }}'>
+        <a-button icon="plus" type="primary" size="small" @click="outbound.settings.addRule()"></a-button>
     </a-form-item>
-    <a-form-item v-if="outbound.settings.nonIPQuery === 'skip'" label='{{ i18n "pages.outbounds.blockTypes" }}'>
-        <a-input v-model.trim="outbound.settings.blockTypes" placeholder="1,28,65"></a-input>
-    </a-form-item>
+    <template v-for="(rule, index) in outbound.settings.rules">
+        <a-divider :style="{ margin: '0' }">
+            [[ index + 1 ]]
+            <a-icon type="delete" @click="() => outbound.settings.delRule(index)"
+                :style="{ color: 'rgb(255, 77, 79)', cursor: 'pointer' }"></a-icon>
+        </a-divider>
+        <a-form-item label='{{ i18n "pages.outbounds.dnsAction" }}'>
+            <a-select v-model="rule.action" :dropdown-class-name="themeSwitcher.currentTheme">
+                <a-select-option v-for="a in ['direct', 'hijack', 'drop', 'return']" :value="a">[[ a ]]</a-select-option>
+            </a-select>
+        </a-form-item>
+        <a-form-item label='{{ i18n "pages.outbounds.dnsQType" }}'>
+            <a-input v-model.trim="rule.qType" placeholder="1,28"></a-input>
+        </a-form-item>
+        <a-form-item label='{{ i18n "pages.xray.dns.domains" }}'>
+            <a-select mode="tags" v-model="rule.domain" :token-separators="[',']" placeholder="geosite:category-ads-all"
+                :dropdown-class-name="themeSwitcher.currentTheme"></a-select>
+        </a-form-item>
+        <a-form-item v-if="rule.action === 'return'" label='{{ i18n "pages.outbounds.dnsRCode" }}'>
+            <a-input-number v-model.number="rule.rCode" :min="0" :max="65535" placeholder="5"></a-input-number>
+        </a-form-item>
+    </template>
 </template>
 
 <!-- wireguard settings -->
@@ -440,7 +482,7 @@
 </template>
 </a-form>
 </a-tab-pane>
-<a-tab-pane v-if="outbound.canEnableStream() || outbound.canEnableUdpMask()" key="ob-transmission" tab="{{ i18n "transmission" }}">
+<a-tab-pane v-if="outbound.canEnableSockopt()" key="ob-transmission" tab="{{ i18n "transmission" }}">
 <a-form :colon="false" :label-col="{ md: {span:8} }" :wrapper-col="{ md: {span:14} }">
 <!-- stream settings -->
 <template v-if="outbound.canEnableStream()">

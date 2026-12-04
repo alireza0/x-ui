@@ -247,8 +247,6 @@
 "interval" = "间隔"
 "noises" = "噪声"
 "responseType" = "响应类型"
-"nonIPQueries" = "非 IP 查询"
-"blockTypes" = "阻止类型"
 "inboundTag" = "入站标签"
 "version" = "版本"
 "uploadSpeed" = "上传速度"
@@ -281,6 +279,10 @@
 "pinnedSha256" = "输入 SHA256 指纹（base64）"
 "customResponseData" = "自定义响应"
 "customResponseDataDesc" = "关闭连接前写回的字节（Base64），例如原始 HTTP 响应"
+"dnsRules" = "规则"
+"dnsAction" = "动作"
+"dnsQType" = "查询类型"
+"dnsRCode" = "响应码"
 
 [pages.client]
 "add" = "添加客户端"

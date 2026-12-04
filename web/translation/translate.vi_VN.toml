@@ -247,8 +247,6 @@
 "interval" = "Khoảng"
 "noises" = "Nhiễu"
 "responseType" = "Loại phản hồi"
-"nonIPQueries" = "Truy vấn không phải IP"
-"blockTypes" = "Loại chặn"
 "inboundTag" = "Thẻ Inbound"
 "version" = "Phiên bản"
 "uploadSpeed" = "Tốc độ tải lên"
@@ -281,6 +279,10 @@
 "pinnedSha256" = "Nhập SHA256 fingerprint (base64)"
 "customResponseData" = "Phản hồi tùy chỉnh"
 "customResponseDataDesc" = "Base64 của các byte được gửi lại trước khi đóng kết nối, ví dụ một phản hồi HTTP thô"
+"dnsRules" = "Quy tắc"
+"dnsAction" = "Hành động"
+"dnsQType" = "Loại truy vấn"
+"dnsRCode" = "Mã phản hồi"
 
 [pages.client]
 "add" = "Thêm máy khách"

@@ -247,8 +247,6 @@
 "interval" = "Интервал"
 "noises" = "Шумы"
 "responseType" = "Тип ответа"
-"nonIPQueries" = "Запросы не-IP"
-"blockTypes" = "Типы блокировки"
 "inboundTag" = "Тег входящего"
 "version" = "Версия"
 "uploadSpeed" = "Скорость загрузки"
@@ -281,6 +279,10 @@
 "pinnedSha256" = "Введите SHA256 отпечатки (base64)"
 "customResponseData" = "Свой ответ"
 "customResponseDataDesc" = "Base64 байтов, отправляемых перед закрытием соединения, например «сырой» HTTP-ответ"
+"dnsRules" = "Правила"
+"dnsAction" = "Действие"
+"dnsQType" = "Типы запросов"
+"dnsRCode" = "Код ответа"
 
 [pages.client]
 "add" = "Добавить клиента"

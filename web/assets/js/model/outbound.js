@@ -15,6 +15,7 @@ const Protocols = {
 };
 
 const SSMethods = {
+    AES_128_GCM: 'aes-128-gcm',
     AES_256_GCM: 'aes-256-gcm',
     CHACHA20_POLY1305: 'chacha20-poly1305',
     CHACHA20_IETF_POLY1305: 'chacha20-ietf-poly1305',
@@ -2055,6 +2056,13 @@ class Outbound extends CommonClass {
         return this.protocol === Protocols.Wireguard;
     }
 
+    // Every outbound that dials takes socket options, dialerProxy among them,
+    // whether or not it has a transport of its own.
+    canEnableSockopt() {
+        return this.canEnableStream() || this.canEnableUdpMask() ||
+            [Protocols.Freedom, Protocols.DNS, Protocols.Socks, Protocols.HTTP].includes(this.protocol);
+    }
+
     canEnableMux() {
         // Disable Mux if flow is set
         if (this.settings?.flow && this.settings.flow !== '') {
@@ -2586,59 +2594,102 @@ Outbound.BlackholeSettings = class extends CommonClass {
         return { response };
     }
 };
+// The traffic a loopback sends back in can be sniffed as it enters, the way
+// an inbound sniffs.
 Outbound.LoopbackSettings = class extends CommonClass {
-    constructor(inboundTag = '') {
+    constructor(inboundTag = '', sniffing = new ReverseSniffing()) {
         super();
         this.inboundTag = inboundTag;
+        this.sniffing = sniffing;
     }
 
     static fromJson(json = {}) {
         return new Outbound.LoopbackSettings(
             json.inboundTag,
+            ReverseSniffing.fromJson(json.sniffing),
         );
     }
 
     toJson() {
         return {
             inboundTag: this.inboundTag,
+            sniffing: this.sniffing.enabled ? this.sniffing.toJson() : undefined,
         };
     }
 };
+// Xray-core answers queries by "rules", each with an action for the query
+// types and domains it matches; its older "nonIPQuery" and "blockTypes" are
+// deprecated and refused next to rules, so they are read as the rules the
+// core makes of them.
 Outbound.DNSSettings = class extends CommonClass {
     constructor(
         network = 'udp',
         address = '',
         port = 53,
-        nonIPQuery = 'drop',
-        blockTypes = ''
+        rules = Outbound.DNSSettings.legacyRules('drop', []),
     ) {
         super();
         this.network = network;
         this.address = address;
         this.port = port;
-        this.nonIPQuery = nonIPQuery;
-        this.blockTypes = blockTypes;
+        this.rules = rules;
+    }
+
+    addRule() {
+        this.rules.push(Outbound.DNSSettings.rule());
+    }
+
+    delRule(index) {
+        this.rules.splice(index, 1);
+    }
+
+    static rule(json = {}) {
+        return {
+            action: json.action || 'direct',
+            // edited as "1,28" or "1-10"
+            qType: Array.isArray(json.qType) ? json.qType.join(',') : String(json.qType ?? ''),
+            domain: Array.isArray(json.domain) ? json.domain : (json.domain ? [json.domain] : []),
+            rCode: json.rCode || 0,
+        };
+    }
+
+    // what the core builds out of the deprecated keys
+    static legacyRules(nonIPQuery, blockTypes) {
+        const mode = nonIPQuery || 'reject';
+        const rules = [];
+        if (blockTypes.length > 0) {
+            rules.push(mode === 'reject' ? { action: 'return', qType: blockTypes, rCode: 5 } : { action: 'drop', qType: blockTypes });
+        }
+        rules.push({ action: 'hijack', qType: [1, 28] });
+        rules.push(mode === 'reject' ? { action: 'return', rCode: 5 } : mode === 'drop' ? { action: 'drop' } : { action: 'direct' });
+        return rules.map(rule => Outbound.DNSSettings.rule(rule));
     }
 
     static fromJson(json = {}) {
-        return new Outbound.DNSSettings(
-            json.network,
-            json.address,
-            json.port,
-            json.nonIPQuery,
-            Array.isArray(json.blockTypes) ? json.blockTypes.join(',') : (json.blockTypes ?? ''),
-        );
+        let rules;
+        if (Array.isArray(json.rules)) {
+            rules = json.rules.map(rule => Outbound.DNSSettings.rule(rule));
+        } else {
+            const blockTypes = Array.isArray(json.blockTypes) ? json.blockTypes : [];
+            rules = Outbound.DNSSettings.legacyRules(json.nonIPQuery, blockTypes);
+        }
+        return new Outbound.DNSSettings(json.network, json.address, json.port, rules);
     }
 
     toJson() {
-        // typed as comma separated numbers; the core takes a list of query types
-        const blockTypes = String(this.blockTypes ?? '').split(',').map(t => t.trim()).filter(Boolean).map(Number);
         return {
             network: this.network,
             address: this.address || undefined,
             port: this.port,
-            nonIPQuery: this.nonIPQuery,
-            blockTypes: blockTypes.length ? blockTypes : undefined,
+            rules: this.rules.map(rule => {
+                const out = { action: rule.action };
+                const qType = String(rule.qType ?? '').split(',').map(t => t.trim()).filter(Boolean)
+                    .map(t => /^\d+$/.test(t) ? Number(t) : t);
+                if (qType.length > 0) out.qType = qType.length === 1 ? qType[0] : qType.join(',');
+                if (rule.domain?.length > 0) out.domain = rule.domain;
+                if (rule.action === 'return' && rule.rCode) out.rCode = rule.rCode;
+                return out;
+            }),
         };
     }
 };

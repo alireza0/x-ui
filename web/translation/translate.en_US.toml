@@ -246,8 +246,6 @@
 "interval" = "Interval"
 "noises" = "Noises"
 "responseType" = "Response Type"
-"nonIPQueries" = "non-IP queries"
-"blockTypes" = "Block Types"
 "inboundTag" = "Inbound Tag"
 "version" = "Version"
 "uploadSpeed" = "Upload Speed"
@@ -281,6 +279,10 @@
 "obtain" = "Failed to load outbounds"
 "customResponseData" = "Custom Response"
 "customResponseDataDesc" = "Base64 of the bytes written back before the connection is closed, e.g. a raw HTTP response"
+"dnsRules" = "Rules"
+"dnsAction" = "Action"
+"dnsQType" = "Query Types"
+"dnsRCode" = "Response Code"
 
 [pages.client]
 "add" = "Add Client"
