@@ -36,6 +36,11 @@ func CheckInboundForCore(inbound *InboundConfig) error {
 	if err := buildSafely(func() error { _, err := detour.Build(); return err }); err != nil {
 		return coreError(err)
 	}
+	if inbound.Protocol == "wireguard" {
+		if err := checkWireGuardAddresses(inbound.Settings); err != nil {
+			return err
+		}
+	}
 	return checkVLESSTestseed(inbound.Protocol, inbound.Settings)
 }
 

@@ -12,6 +12,7 @@ class DBInbound {
 
         this.listen = "";
         this.port = 0;
+        this.extraPorts = "";
         this.protocol = "";
         this.settings = "";
         this.streamSettings = "";
@@ -117,7 +118,9 @@ class DBInbound {
             sniffing: sniffing,
             clientStats: this.clientStats,
         };
-        return Inbound.fromJson(config);
+        const inbound = Inbound.fromJson(config);
+        inbound.extraPorts = this.extraPorts || '';
+        return inbound;
     }
 
     isMultiUser() {

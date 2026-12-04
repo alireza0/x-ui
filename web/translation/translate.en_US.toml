@@ -205,6 +205,8 @@
 "copyLink" = "Copy URL"
 "exportInbound" = "Export Inbound"
 "importInbound" = "Import an Inbound"
+"extraPorts" = "Extra Ports"
+"extraPortsDesc" = "More ports or ranges the inbound listens on, comma separated, such as a Hysteria port hopping range. Links keep the port above."
 
 [pages.routingRules]
 "title" = "Routing"

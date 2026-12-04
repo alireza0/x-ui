@@ -205,6 +205,8 @@
 "copyLink" = "Копировать ключ"
 "exportInbound" = "Экспорт входящих"
 "importInbound" = "Импортировать входящее сообщение"
+"extraPorts" = "Доп. порты"
+"extraPortsDesc" = "Другие порты или диапазоны через запятую, например диапазон port hopping для Hysteria. В ссылках остаётся порт выше."
 
 [pages.routingRules]
 "title" = "Маршрутизация"

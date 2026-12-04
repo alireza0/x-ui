@@ -17,6 +17,17 @@
     <a-form-item label='{{ i18n "pages.xray.wireguard.publicKey" }}'>
         <a-input disabled v-model="inbound.settings.pubKey"></a-input>
     </a-form-item>
+    <a-form-item>
+        <template slot="label">
+            <a-tooltip>
+                <template slot="title">
+                    <span>{{ i18n "pages.xray.rules.useComma" }}</span>
+                </template>
+                {{ i18n "address" }} <a-icon type="question-circle"></a-icon>
+            </a-tooltip>
+        </template>
+        <a-input v-model.trim="inbound.settings.address" placeholder="10.0.0.1/24, fd00::1/64"></a-input>
+    </a-form-item>
     <a-form-item label='{{ i18n "mtu" }}'>
         <a-input-number v-model.number="inbound.settings.mtu"></a-input-number>
     </a-form-item>

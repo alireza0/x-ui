@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -43,34 +44,62 @@ func (s *InboundService) GetAllInbounds() ([]*model.Inbound, error) {
 	return inbounds, nil
 }
 
-func (s *InboundService) checkPortExist(listen string, port int, ignoreId int) (bool, error) {
-	db := database.GetDB()
-	if listen == "" || listen == "0.0.0.0" || listen == "::" || listen == "::0" {
-		db = db.Model(model.Inbound{}).Where("port = ?", port)
-	} else {
-		db = db.Model(model.Inbound{}).
-			Where("port = ?", port).
-			Where(
-				db.Model(model.Inbound{}).Where(
-					"listen = ?", listen,
-				).Or(
-					"listen = \"\"",
-				).Or(
-					"listen = \"0.0.0.0\"",
-				).Or(
-					"listen = \"::\"",
-				).Or(
-					"listen = \"::0\""))
+// checkPortExist reports whether another inbound listening on the same
+// address takes any of this inbound's ports, its extra ports and ranges
+// included.
+func (s *InboundService) checkPortExist(inbound *model.Inbound, ignoreId int) (bool, error) {
+	ports, err := inboundPorts(inbound)
+	if err != nil {
+		return false, err
+	}
+	db := database.GetDB().Model(model.Inbound{})
+	if listen := inbound.Listen; !(listen == "" || listen == "0.0.0.0" || listen == "::" || listen == "::0") {
+		db = db.Where("listen IN ?", []string{listen, "", "0.0.0.0", "::", "::0"})
 	}
 	if ignoreId > 0 {
 		db = db.Where("id != ?", ignoreId)
 	}
-	var count int64
-	err := db.Count(&count).Error
-	if err != nil {
+	var others []*model.Inbound
+	if err := db.Find(&others).Error; err != nil {
 		return false, err
 	}
-	return count > 0, nil
+	for _, other := range others {
+		taken, err := inboundPorts(other)
+		if err != nil {
+			continue
+		}
+		for _, r := range ports {
+			for _, o := range taken {
+				if r[0] <= o[1] && o[0] <= r[1] {
+					return true, nil
+				}
+			}
+		}
+	}
+	return false, nil
+}
+
+// inboundPorts reads an inbound's port and extra ports as ranges.
+func inboundPorts(inbound *model.Inbound) ([][2]int, error) {
+	ranges := [][2]int{{inbound.Port, inbound.Port}}
+	for _, part := range strings.Split(inbound.ExtraPorts, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		from, to, found := strings.Cut(part, "-")
+		start, err1 := strconv.Atoi(strings.TrimSpace(from))
+		end := start
+		var err2 error
+		if found {
+			end, err2 = strconv.Atoi(strings.TrimSpace(to))
+		}
+		if err1 != nil || err2 != nil || start < 1 || end > 65535 || start > end {
+			return nil, common.NewErrorf("invalid extra ports %q", part)
+		}
+		ranges = append(ranges, [2]int{start, end})
+	}
+	return ranges, nil
 }
 
 func (s *InboundService) GetClients(inbound *model.Inbound) ([]model.Client, error) {
@@ -156,7 +185,7 @@ func (s *InboundService) checkEmailExistForInbound(inbound *model.Inbound) (stri
 }
 
 func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, bool, error) {
-	exist, err := s.checkPortExist(inbound.Listen, inbound.Port, 0)
+	exist, err := s.checkPortExist(inbound, 0)
 	if err != nil {
 		return inbound, false, err
 	}
@@ -318,7 +347,7 @@ func (s *InboundService) GetInbound(id int) (*model.Inbound, error) {
 }
 
 func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, bool, error) {
-	exist, err := s.checkPortExist(inbound.Listen, inbound.Port, inbound.Id)
+	exist, err := s.checkPortExist(inbound, inbound.Id)
 	if err != nil {
 		return inbound, false, err
 	}
@@ -374,6 +403,7 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 	oldInbound.ExpiryTime = inbound.ExpiryTime
 	oldInbound.Listen = inbound.Listen
 	oldInbound.Port = inbound.Port
+	oldInbound.ExtraPorts = inbound.ExtraPorts
 	oldInbound.Protocol = inbound.Protocol
 	oldInbound.Settings = inbound.Settings
 	oldInbound.StreamSettings = inbound.StreamSettings

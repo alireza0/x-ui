@@ -205,6 +205,8 @@
 "copyLink" = "复制链接"
 "exportInbound" = "导出入站数据"
 "importInbound" = "导入入站数据"
+"extraPorts" = "额外端口"
+"extraPortsDesc" = "入站额外监听的端口或端口范围，逗号分隔，例如 Hysteria 端口跳跃范围。链接仍使用上方端口。"
 
 [pages.routingRules]
 "title" = "路由"

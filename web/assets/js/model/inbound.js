@@ -2326,6 +2326,8 @@ class Inbound extends XrayCommonClass {
     ) {
         super();
         this.port = port;
+        // more ports or ranges to listen on; links keep "port"
+        this.extraPorts = '';
         this.listen = listen;
         this._protocol = protocol;
         this.settings = ObjectUtil.isEmpty(settings) ? Inbound.Settings.getSettings(protocol) : settings;
@@ -4010,9 +4012,13 @@ Inbound.WireguardSettings = class extends Inbound.Settings {
         mtu = 1420,
         secretKey = Wireguard.generateKeypair().privateKey,
         peers = [new Inbound.WireguardSettings.Peer()],
-        noKernelTun = false
+        noKernelTun = false,
+        address = '',
     ) {
         super(protocol);
+        // the server's own addresses inside the tunnel, comma separated;
+        // the core picks 10.0.0.1 and an IPv6 one without them
+        this.address = Array.isArray(address) ? address.join(',') : (address ?? '');
         this.mtu = mtu;
         this.secretKey = secretKey;
         this.pubKey = secretKey.length > 0 ? Wireguard.generateKeypair(secretKey).publicKey : '';
@@ -4043,11 +4049,14 @@ Inbound.WireguardSettings = class extends Inbound.Settings {
             json.secretKey,
             peers.map(peer => Inbound.WireguardSettings.Peer.fromJson(peer)),
             json.noKernelTun,
+            json.address,
         );
     }
 
     toJson() {
+        const address = this.address.split(',').map(a => a.trim()).filter(Boolean);
         return {
+            address: address.length > 0 ? address : undefined,
             mtu: this.mtu ?? undefined,
             secretKey: this.secretKey,
             clients: Inbound.WireguardSettings.Peer.toJsonArray(this.peers),

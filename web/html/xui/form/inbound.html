@@ -32,6 +32,17 @@
             <a-form-item label='{{ i18n "pages.inbounds.port" }}'>
                 <a-input-number v-model.number="inbound.port" :min="1" :max="65535"></a-input-number>
             </a-form-item>
+            <a-form-item>
+                <template slot="label">
+                    <a-tooltip>
+                        <template slot="title">
+                            <span>{{ i18n "pages.inbounds.extraPortsDesc" }}</span>
+                        </template>
+                        {{ i18n "pages.inbounds.extraPorts" }} <a-icon type="question-circle"></a-icon>
+                    </a-tooltip>
+                </template>
+                <a-input v-model.trim="inbound.extraPorts" placeholder="20000-20010"></a-input>
+            </a-form-item>
 
             <a-form-item>
                 <template slot="label">

@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -232,5 +233,39 @@ func TestTemplateKeepsEnvAndVersion(t *testing.T) {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("config lost %s:\n%s", want, out)
 		}
+	}
+}
+
+// An inbound can listen on more ports than the one its links give, Hysteria
+// port hopping's range for one; no two inbounds may share any of them.
+func TestInboundExtraPorts(t *testing.T) {
+	newSettingService(t)
+	service := &InboundService{}
+	hy, _, err := service.AddInbound(&model.Inbound{UserId: 1, Port: 20000, ExtraPorts: "20001-20010, 20100", Tag: "hy", Protocol: model.VLESS, Enable: false,
+		Settings: `{"clients":[{"id":"11111111-2222-3333-4444-555555555555","email":"a"}],"decryption":"none"}`})
+	if err != nil {
+		t.Fatalf("AddInbound: %v", err)
+	}
+	config := hy.GenXrayInboundConfig()
+	if string(config.Port) != `"20000,20001-20010, 20100"` {
+		t.Errorf("port = %s", config.Port)
+	}
+	for _, clash := range []struct {
+		port  int
+		extra string
+	}{{20005, ""}, {30000, "20100"}, {30000, "19990-20000"}} {
+		_, _, err := service.AddInbound(&model.Inbound{UserId: 1, Port: clash.port, ExtraPorts: clash.extra, Tag: fmt.Sprintf("c%d", clash.port), Protocol: model.VLESS, Enable: false,
+			Settings: `{"clients":[{"id":"11111111-2222-3333-4444-555555555556","email":"b"}],"decryption":"none"}`})
+		if err == nil || !strings.Contains(err.Error(), "Port already exists") {
+			t.Errorf("port %d, extra %q: err = %v", clash.port, clash.extra, err)
+		}
+	}
+	if _, _, err := service.AddInbound(&model.Inbound{UserId: 1, Port: 30000, ExtraPorts: "20011-20099", Tag: "free", Protocol: model.VLESS, Enable: false,
+		Settings: `{"clients":[{"id":"11111111-2222-3333-4444-555555555557","email":"c"}],"decryption":"none"}`}); err != nil {
+		t.Errorf("a free range was refused: %v", err)
+	}
+	if _, _, err := service.AddInbound(&model.Inbound{UserId: 1, Port: 31000, ExtraPorts: "40000-30000", Tag: "bad", Protocol: model.VLESS, Enable: false,
+		Settings: `{"clients":[],"decryption":"none"}`}); err == nil {
+		t.Error("a reversed range was accepted")
 	}
 }

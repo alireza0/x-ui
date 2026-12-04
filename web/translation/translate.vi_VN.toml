@@ -205,6 +205,8 @@
 "copyLink" = "Sao chép liên kết"
 "exportInbound" = "Xuất nhập khẩu"
 "importInbound" = "Nhập hàng gửi về"
+"extraPorts" = "Cổng bổ sung"
+"extraPortsDesc" = "Các cổng hoặc dải cổng khác, cách nhau bằng dấu phẩy, ví dụ dải port hopping của Hysteria. Liên kết vẫn dùng cổng ở trên."
 
 [pages.routingRules]
 "title" = "Định tuyến"

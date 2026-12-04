@@ -3,6 +3,8 @@ package model
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/alireza0/x-ui/util/json_util"
 	"github.com/alireza0/x-ui/xray"
@@ -40,8 +42,11 @@ type Inbound struct {
 	ClientStats []xray.ClientTraffic `gorm:"foreignKey:InboundId;references:Id" json:"clientStats" form:"clientStats"`
 
 	// config part
-	Listen         string   `json:"listen" form:"listen"`
-	Port           int      `json:"port" form:"port"`
+	Listen string `json:"listen" form:"listen"`
+	Port   int    `json:"port" form:"port"`
+	// more ports or ranges the inbound listens on, such as "20000-20010"
+	// for Hysteria's port hopping; share links keep Port
+	ExtraPorts     string   `json:"extraPorts" form:"extraPorts"`
 	Protocol       Protocol `json:"protocol" form:"protocol"`
 	Settings       string   `json:"settings" form:"settings"`
 	StreamSettings string   `json:"streamSettings" form:"streamSettings"`
@@ -121,9 +126,13 @@ func (i *Inbound) GenXrayInboundConfig() *xray.InboundConfig {
 	if i.Protocol == Wireguard {
 		settings = wireguardClientsAsPeers(settings)
 	}
+	port := strconv.Itoa(i.Port)
+	if extra := strings.TrimSpace(i.ExtraPorts); extra != "" {
+		port = strconv.Quote(port + "," + extra)
+	}
 	return &xray.InboundConfig{
 		Listen:         json_util.RawMessage(listen),
-		Port:           i.Port,
+		Port:           json_util.RawMessage(port),
 		Protocol:       string(i.Protocol),
 		Settings:       json_util.RawMessage(settings),
 		StreamSettings: json_util.RawMessage(i.StreamSettings),
