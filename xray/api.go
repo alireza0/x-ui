@@ -415,6 +415,9 @@ func (x *XrayAPI) GetUserOnlineIpList(email string) (map[string]int64, error) {
 type OnlineUserInfo struct {
 	Email string           `json:"email"`
 	IPs   map[string]int64 `json:"ips"`
+	// Active reports downlink since the traffic job last reset the core's
+	// counters: a zero says nothing about a user just after a reset.
+	Active bool `json:"-"`
 }
 
 func userStatToOnlineUserInfo(user *statsService.UserStat) OnlineUserInfo {
@@ -427,6 +430,7 @@ func userStatToOnlineUserInfo(user *statsService.UserStat) OnlineUserInfo {
 			info.IPs[entry.GetIp()] = entry.GetLastSeen()
 		}
 	}
+	info.Active = user.GetTraffic().GetDownlink() > 0
 	return info
 }
 
@@ -448,7 +452,7 @@ func (x *XrayAPI) GetUsersOnlineInfo() ([]OnlineUserInfo, error) {
 
 	result := make([]OnlineUserInfo, 0)
 	for _, user := range resp.GetUsers() {
-		if user.GetEmail() == "" || user.GetTraffic() == nil || user.GetTraffic().GetDownlink() == 0 {
+		if user.GetEmail() == "" {
 			continue
 		}
 		result = append(result, userStatToOnlineUserInfo(user))

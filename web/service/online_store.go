@@ -19,7 +19,17 @@ var (
 	blockedIPs         map[blockedKey]int64
 	ipLimitFw          iplimit.Firewall
 	ipBlockAfterRemove bool
+
+	onlineActivityMu sync.Mutex
+	onlineLastActive = map[string]time.Time{}
 )
+
+// onlineActivityWindow is how long a connected client stays online after its
+// downlink was last seen. The core keeps a connection open long after a client
+// left, so an open connection alone is not enough; but the traffic job zeroes
+// the core's counters every 10 s, so the window has to outlast that interval or
+// every active client drops out on the refresh that follows a reset.
+const onlineActivityWindow = 20 * time.Second
 
 type blockedKey struct {
 	IP   string
@@ -57,6 +67,7 @@ func cloneOnlineUsers(users []xray.OnlineUserInfo) []xray.OnlineUserInfo {
 	result := make([]xray.OnlineUserInfo, len(users))
 	for i, u := range users {
 		result[i].Email = u.Email
+		result[i].Active = u.Active
 		result[i].IPs = make(map[string]int64, len(u.IPs))
 		for ip, ts := range u.IPs {
 			result[i].IPs[ip] = ts
@@ -78,7 +89,33 @@ func GetOnlineUsersCache() []xray.OnlineUserInfo {
 }
 
 func ClearOnlineUsersCache() {
+	onlineActivityMu.Lock()
+	onlineLastActive = map[string]time.Time{}
+	onlineActivityMu.Unlock()
 	SetOnlineUsersCache(nil)
+}
+
+// filterActiveOnlineUsers keeps the connected users whose downlink was seen
+// within onlineActivityWindow of now, and forgets the rest.
+func filterActiveOnlineUsers(users []xray.OnlineUserInfo, now time.Time) []xray.OnlineUserInfo {
+	onlineActivityMu.Lock()
+	defer onlineActivityMu.Unlock()
+
+	lastActive := make(map[string]time.Time, len(users))
+	result := make([]xray.OnlineUserInfo, 0, len(users))
+	for _, user := range users {
+		last, seen := onlineLastActive[user.Email]
+		if user.Active {
+			last, seen = now, true
+		}
+		if !seen || now.Sub(last) > onlineActivityWindow {
+			continue
+		}
+		lastActive[user.Email] = last
+		result = append(result, user)
+	}
+	onlineLastActive = lastActive
+	return result
 }
 
 func InitOnlineStore(fw iplimit.Firewall, blockAfterRemove bool) error {

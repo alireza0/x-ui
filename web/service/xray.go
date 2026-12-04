@@ -5,6 +5,7 @@ import (
 	"errors"
 	"runtime"
 	"sync"
+	"time"
 
 	"github.com/alireza0/x-ui/database/model"
 	"github.com/alireza0/x-ui/logger"
@@ -287,7 +288,7 @@ func (s *XrayService) RefreshOnlineUsersCache() error {
 	if err != nil {
 		return err
 	}
-	SetOnlineUsersCache(users)
+	SetOnlineUsersCache(filterActiveOnlineUsers(users, time.Now()))
 	return nil
 }
 

@@ -475,3 +475,66 @@ func TestIpLimitRemovedEmails(t *testing.T) {
 		t.Fatalf("removed = %v, want [drop@b.c]", removed)
 	}
 }
+
+func activeUser(email string, active bool) xray.OnlineUserInfo {
+	user := onlineUser(email, map[string]int64{"1.1.1.1": 1})
+	user.Active = active
+	return user
+}
+
+func emails(users []xray.OnlineUserInfo) []string {
+	result := make([]string, 0, len(users))
+	for _, user := range users {
+		result = append(result, user.Email)
+	}
+	return result
+}
+
+// A traffic reset zeroes every downlink counter: a client that was active a
+// moment ago must stay online through it, and only drop out once it has been
+// idle for the whole window.
+func TestFilterActiveOnlineUsersSurvivesTrafficReset(t *testing.T) {
+	ClearOnlineUsersCache()
+	t.Cleanup(ClearOnlineUsersCache)
+	start := time.Unix(1000, 0)
+
+	got := filterActiveOnlineUsers([]xray.OnlineUserInfo{activeUser("a", true), activeUser("idle", false)}, start)
+	if names := emails(got); len(names) != 1 || names[0] != "a" {
+		t.Fatalf("first refresh = %v, want [a]: a connection that never carried downlink is not online", names)
+	}
+
+	got = filterActiveOnlineUsers([]xray.OnlineUserInfo{activeUser("a", false)}, start.Add(2*time.Second))
+	if len(got) != 1 {
+		t.Fatal("a client dropped out on the refresh right after a traffic reset")
+	}
+
+	got = filterActiveOnlineUsers([]xray.OnlineUserInfo{activeUser("a", false)}, start.Add(onlineActivityWindow+time.Second))
+	if len(got) != 0 {
+		t.Fatal("a client idle for longer than the window is still online")
+	}
+}
+
+func TestFilterActiveOnlineUsersForgetsDisconnectedClients(t *testing.T) {
+	ClearOnlineUsersCache()
+	t.Cleanup(ClearOnlineUsersCache)
+	start := time.Unix(1000, 0)
+
+	filterActiveOnlineUsers([]xray.OnlineUserInfo{activeUser("a", true)}, start)
+	filterActiveOnlineUsers(nil, start.Add(2*time.Second))
+	got := filterActiveOnlineUsers([]xray.OnlineUserInfo{activeUser("a", false)}, start.Add(4*time.Second))
+	if len(got) != 0 {
+		t.Fatal("a client that reconnected without downlink inherited activity from before it left")
+	}
+}
+
+func TestClearOnlineUsersCacheForgetsActivity(t *testing.T) {
+	ClearOnlineUsersCache()
+	t.Cleanup(ClearOnlineUsersCache)
+	start := time.Unix(1000, 0)
+
+	filterActiveOnlineUsers([]xray.OnlineUserInfo{activeUser("a", true)}, start)
+	ClearOnlineUsersCache()
+	if got := filterActiveOnlineUsers([]xray.OnlineUserInfo{activeUser("a", false)}, start.Add(time.Second)); len(got) != 0 {
+		t.Fatal("activity survived a cleared cache, as after an xray stop")
+	}
+}
