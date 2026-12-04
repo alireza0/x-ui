@@ -2494,6 +2494,15 @@ Outbound.VLESSSettings = class extends CommonClass {
         return result;
     }
 };
+// Trojan, Shadowsocks, SOCKS and HTTP outbounds are written flat, the only
+// form newer Xray-core reads; settings saved in the old "servers" form, the
+// first server with its first user, still load.
+Outbound.flatServer = function (json = {}) {
+    if (!Array.isArray(json.servers) || json.servers.length === 0) return json;
+    const server = json.servers[0] || {};
+    const user = Array.isArray(server.users) && server.users.length > 0 ? server.users[0] : {};
+    return { ...user, ...server };
+};
 Outbound.TrojanSettings = class extends CommonClass {
     constructor(address, port, password) {
         super();
@@ -2503,21 +2512,19 @@ Outbound.TrojanSettings = class extends CommonClass {
     }
 
     static fromJson(json = {}) {
-        if (ObjectUtil.isArrEmpty(json.servers)) return new Outbound.TrojanSettings();
+        const server = Outbound.flatServer(json);
         return new Outbound.TrojanSettings(
-            json.servers[0].address,
-            json.servers[0].port,
-            json.servers[0].password,
+            server.address,
+            server.port,
+            server.password,
         );
     }
 
     toJson() {
         return {
-            servers: [{
-                address: this.address,
-                port: this.port,
-                password: this.password,
-            }],
+            address: this.address,
+            port: this.port,
+            password: this.password,
         };
     }
 };
@@ -2533,28 +2540,25 @@ Outbound.ShadowsocksSettings = class extends CommonClass {
     }
 
     static fromJson(json = {}) {
-        let servers = json.servers;
-        if (ObjectUtil.isArrEmpty(servers)) servers = [{}];
+        const server = Outbound.flatServer(json);
         return new Outbound.ShadowsocksSettings(
-            servers[0].address,
-            servers[0].port,
-            servers[0].password,
-            servers[0].method,
-            servers[0].uot,
-            servers[0].UoTVersion,
+            server.address,
+            server.port,
+            server.password,
+            server.method,
+            server.uot,
+            server.UoTVersion,
         );
     }
 
     toJson() {
         return {
-            servers: [{
-                address: this.address,
-                port: this.port,
-                password: this.password,
-                method: this.method,
-                uot: this.uot,
-                UoTVersion: this.UoTVersion,
-            }],
+            address: this.address,
+            port: this.port,
+            password: this.password,
+            method: this.method,
+            uot: this.uot,
+            UoTVersion: this.UoTVersion,
         };
     }
 };
@@ -2569,23 +2573,21 @@ Outbound.SocksSettings = class extends CommonClass {
     }
 
     static fromJson(json = {}) {
-        let servers = json.servers;
-        if (ObjectUtil.isArrEmpty(servers)) servers = [{ users: [{}] }];
+        const server = Outbound.flatServer(json);
         return new Outbound.SocksSettings(
-            servers[0].address,
-            servers[0].port,
-            ObjectUtil.isArrEmpty(servers[0].users) ? '' : servers[0].users[0].user,
-            ObjectUtil.isArrEmpty(servers[0].users) ? '' : servers[0].users[0].pass,
+            server.address,
+            server.port,
+            server.user ?? '',
+            server.pass ?? '',
         );
     }
 
     toJson() {
         return {
-            servers: [{
-                address: this.address,
-                port: this.port,
-                users: ObjectUtil.isEmpty(this.user) ? [] : [{ user: this.user, pass: this.pass }],
-            }],
+            address: this.address,
+            port: this.port,
+            user: ObjectUtil.isEmpty(this.user) ? undefined : this.user,
+            pass: ObjectUtil.isEmpty(this.user) ? undefined : this.pass,
         };
     }
 };
@@ -2599,23 +2601,21 @@ Outbound.HttpSettings = class extends CommonClass {
     }
 
     static fromJson(json = {}) {
-        let servers = json.servers;
-        if (ObjectUtil.isArrEmpty(servers)) servers = [{ users: [{}] }];
+        const server = Outbound.flatServer(json);
         return new Outbound.HttpSettings(
-            servers[0].address,
-            servers[0].port,
-            ObjectUtil.isArrEmpty(servers[0].users) ? '' : servers[0].users[0].user,
-            ObjectUtil.isArrEmpty(servers[0].users) ? '' : servers[0].users[0].pass,
+            server.address,
+            server.port,
+            server.user ?? '',
+            server.pass ?? '',
         );
     }
 
     toJson() {
         return {
-            servers: [{
-                address: this.address,
-                port: this.port,
-                users: ObjectUtil.isEmpty(this.user) ? [] : [{ user: this.user, pass: this.pass }],
-            }],
+            address: this.address,
+            port: this.port,
+            user: ObjectUtil.isEmpty(this.user) ? undefined : this.user,
+            pass: ObjectUtil.isEmpty(this.user) ? undefined : this.pass,
         };
     }
 };

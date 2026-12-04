@@ -20,6 +20,7 @@ const (
 	VersionXHTTP     = 14
 	VersionUplink    = 15
 	VersionVLESSEnc  = 16
+	VersionFlatOut   = 17
 )
 
 type migration struct {
@@ -43,6 +44,7 @@ var registry = []migration{
 	{VersionXHTTP, migrateV014XHTTPSession},
 	{VersionUplink, migrateV015XHTTPUplink},
 	{VersionVLESSEnc, migrateV016VLESSEncryption},
+	{VersionFlatOut, migrateV017FlatOutbounds},
 }
 
 func Run(db *gorm.DB) error {

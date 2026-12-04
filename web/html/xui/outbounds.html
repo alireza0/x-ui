@@ -422,7 +422,8 @@
                     case Protocols.Socks:
                     case Protocols.Shadowsocks:
                     case Protocols.Trojan:
-                        serverObj = o.settings?.servers;
+                        // flat, or the "servers" form saved before
+                        serverObj = o.settings?.servers ?? (o.settings?.address ? [o.settings] : null);
                         break;
                     case Protocols.Hysteria:
                     case Protocols.Masque:
