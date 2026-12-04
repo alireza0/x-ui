@@ -1212,6 +1212,10 @@ class UdpMask extends CommonClass {
             settings = Object.fromEntries(Object.entries(settings).filter(([, v]) =>
                 !(v === '' || v === 0 || v === false || (Array.isArray(v) && v.length === 0))));
         }
+        if (this.type === 'sudoku') {
+            // the form edits the tables as text; the core takes a list
+            settings = { ...settings, customTables: UdpMask.listToJson(settings.customTables) };
+        }
         return {
             type: this.type,
             settings: CommonClass.shrinkObject(settings)
@@ -1220,6 +1224,13 @@ class UdpMask extends CommonClass {
 }
 
 UdpMask.XdnsTypes = { A: 1, CNAME: 5, TXT: 16, AAAA: 28 };
+
+// A list kept as an array, or typed as comma separated text in a form.
+UdpMask.listToJson = (value) => {
+    const list = Array.isArray(value) ? value : String(value ?? '').split(',');
+    const items = list.map(v => String(v).trim()).filter(Boolean);
+    return items.length ? items : undefined;
+};
 
 class TcpMask extends CommonClass {
     constructor(type = 'header-custom', settings = {}) {
@@ -1300,6 +1311,10 @@ class TcpMask extends CommonClass {
                 password: settings.password,
                 profiles: settings.profiles,
             };
+        }
+        if (this.type === 'sudoku') {
+            // the form edits the tables as text; the core takes a list
+            settings = { ...settings, customTables: UdpMask.listToJson(settings.customTables) };
         }
         return {
             type: this.type,
@@ -2395,7 +2410,7 @@ Outbound.DNSSettings = class extends CommonClass {
         address = '',
         port = 53,
         nonIPQuery = 'drop',
-        blockTypes = []
+        blockTypes = ''
     ) {
         super();
         this.network = network;
@@ -2411,8 +2426,20 @@ Outbound.DNSSettings = class extends CommonClass {
             json.address,
             json.port,
             json.nonIPQuery,
-            json.blockTypes,
+            Array.isArray(json.blockTypes) ? json.blockTypes.join(',') : (json.blockTypes ?? ''),
         );
+    }
+
+    toJson() {
+        // typed as comma separated numbers; the core takes a list of query types
+        const blockTypes = String(this.blockTypes ?? '').split(',').map(t => t.trim()).filter(Boolean).map(Number);
+        return {
+            network: this.network,
+            address: this.address || undefined,
+            port: this.port,
+            nonIPQuery: this.nonIPQuery,
+            blockTypes: blockTypes.length ? blockTypes : undefined,
+        };
     }
 };
 Outbound.VmessSettings = class extends CommonClass {
@@ -2674,7 +2701,7 @@ Outbound.WireguardSettings = class extends CommonClass {
         return {
             mtu: this.mtu ?? undefined,
             secretKey: this.secretKey,
-            address: this.address ? this.address.split(",") : [],
+            address: this.address ? this.address.split(",").map(a => a.trim()).filter(Boolean) : [],
             workers: this.workers ?? undefined,
             remoteDNS: this.remoteDNS ? this.remoteDNS.split(',').map(s => s.trim()).filter(Boolean) : undefined,
             reserved: this.reserved ? this.reserved.split(",").map(Number) : undefined,

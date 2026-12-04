@@ -1206,7 +1206,7 @@ class RealityStreamSettings extends XrayCommonClass {
             minClientVer: XrayCommonClass.shrinkObject(this.minClient),
             maxClientVer: XrayCommonClass.shrinkObject(this.maxClient),
             maxTimeDiff: XrayCommonClass.shrinkObject(this.maxTimediff),
-            shortIds: this.shortIds.split(","),
+            shortIds: this.shortIds.split(",").map(id => id.trim()),
             mldsa65Seed: XrayCommonClass.shrinkObject(this.mldsa65Seed),
             settings: this.settings,
             limitFallbackUpload: this.limitFallbackUpload && !this.limitFallbackUpload.isEmpty() ? this.limitFallbackUpload.toJson() : undefined,
@@ -1660,6 +1660,10 @@ class UdpMask extends XrayCommonClass {
         if (this.type === 'xicmp') {
             settings = { dgram: settings.dgram || undefined, ips: settings.ips?.length ? settings.ips : undefined };
         }
+        if (this.type === 'sudoku') {
+            // the form edits the tables as text; the core takes a list
+            settings = { ...settings, customTables: UdpMask.listToJson(settings.customTables) };
+        }
         return {
             type: this.type,
             settings: (settings && Object.values(settings).some(v => v !== undefined)) ? settings : undefined
@@ -1668,6 +1672,13 @@ class UdpMask extends XrayCommonClass {
 }
 
 UdpMask.XdnsTypes = { A: 1, CNAME: 5, TXT: 16, AAAA: 28 };
+
+// A list kept as an array, or typed as comma separated text in a form.
+UdpMask.listToJson = (value) => {
+    const list = Array.isArray(value) ? value : String(value ?? '').split(',');
+    const items = list.map(v => String(v).trim()).filter(Boolean);
+    return items.length ? items : undefined;
+};
 
 class TcpMask extends XrayCommonClass {
     constructor(type = 'header-custom', settings = {}) {
@@ -1753,6 +1764,10 @@ class TcpMask extends XrayCommonClass {
                 password: settings.password,
                 profiles: settings.profiles,
             };
+        }
+        if (this.type === 'sudoku') {
+            // the form edits the tables as text; the core takes a list
+            settings = { ...settings, customTables: UdpMask.listToJson(settings.customTables) };
         }
         return {
             type: this.type,
@@ -2613,7 +2628,7 @@ class Inbound extends XrayCommonClass {
                 params.set("sni", this.stream.reality.serverNames.split(",")[0]);
             }
             if (this.stream.reality.shortIds.length > 0) {
-                params.set("sid", this.stream.reality.shortIds.split(",")[0]);
+                params.set("sid", this.stream.reality.shortIds.split(",")[0].trim());
             }
             if (!ObjectUtil.isEmpty(this.stream.reality.settings.spiderX)) {
                 params.set("spx", this.stream.reality.settings.spiderX);
@@ -2854,7 +2869,7 @@ class Inbound extends XrayCommonClass {
                 params.set("sni", this.stream.reality.serverNames.split(",")[0]);
             }
             if (this.stream.reality.shortIds.length > 0) {
-                params.set("sid", this.stream.reality.shortIds.split(",")[0]);
+                params.set("sid", this.stream.reality.shortIds.split(",")[0].trim());
             }
             if (!ObjectUtil.isEmpty(this.stream.reality.settings.spiderX)) {
                 params.set("spx", this.stream.reality.settings.spiderX);

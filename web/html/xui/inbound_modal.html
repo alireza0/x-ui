@@ -125,7 +125,9 @@
             if (!inModal.inbound.settings.testseed || !Array.isArray(inModal.inbound.settings.testseed) || inModal.inbound.settings.testseed.length < 4) {
                 inModal.inbound.settings.testseed = [900, 500, 900, 256].slice();
             }
-            inModal.inbound.settings.testseed = [Math.floor(Math.random()*1000), Math.floor(Math.random()*1000), Math.floor(Math.random()*1000), Math.floor(Math.random()*1000)];
+            // the core draws below the second and the fourth value, which must stay above 0
+            const random = (min) => min + Math.floor(Math.random() * (1000 - min));
+            inModal.inbound.settings.testseed = [random(0), random(1), random(0), random(1)];
         },
         resetTestseed() {
             if (!inModal.inbound || !inModal.inbound.settings) return;
@@ -323,7 +325,9 @@
                 this.$set(this.inbound.settings.testseed, index, value);
             },
             setRandomTestseed() {
-                const newSeed = [Math.floor(Math.random()*1000), Math.floor(Math.random()*1000), Math.floor(Math.random()*1000), Math.floor(Math.random()*1000)];
+                // the core draws below the second and the fourth value, which must stay above 0
+                const random = (min) => min + Math.floor(Math.random() * (1000 - min));
+                const newSeed = [random(0), random(1), random(0), random(1)];
                 this.$set(this.inbound.settings, 'testseed', newSeed);
             },
             resetTestseed() {
