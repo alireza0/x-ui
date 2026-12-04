@@ -3096,11 +3096,17 @@ class Inbound extends XrayCommonClass {
 
     toJson() {
         const streamSettings = this.streamToJson();
+        const settings = this.settings instanceof XrayCommonClass ? this.settings.toJson() : this.settings;
+        // Vision needs TLS or REALITY over raw TCP; a flow left from before the
+        // security or the transport changed is not kept
+        if (this.protocol === Protocols.VLESS && !this.canEnableTlsFlow() && Array.isArray(settings?.clients)) {
+            settings.clients.forEach(client => { if (client) client.flow = ''; });
+        }
         return {
             port: this.port,
             listen: this.listen,
             protocol: this.protocol,
-            settings: this.settings instanceof XrayCommonClass ? this.settings.toJson() : this.settings,
+            settings: settings,
             streamSettings: streamSettings,
             tag: this.tag,
             sniffing: this.sniffing.toJson(),

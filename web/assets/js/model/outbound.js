@@ -1999,6 +1999,11 @@ class Outbound extends CommonClass {
             if (sockopt || finalmask) stream = { finalmask, sockopt };
         }
         let settingsOut = this.settings instanceof CommonClass ? this.settings.toJson() : this.settings;
+        // Vision needs TLS or REALITY over raw TCP; a flow left from before the
+        // security or the transport changed is not kept
+        if (this.protocol === Protocols.VLESS && !this.canEnableTlsFlow() && settingsOut) {
+            delete settingsOut.flow;
+        }
         if (settingsOut && typeof settingsOut === 'object') {
             Object.keys(settingsOut).forEach(k => {
                 if (settingsOut[k] === undefined || settingsOut[k] === null) delete settingsOut[k];
@@ -2010,7 +2015,8 @@ class Outbound extends CommonClass {
             ...(this.tag ? { tag: this.tag } : {}),
             ...(stream ? { streamSettings: stream } : {}),
             ...(this.sendThrough ? { sendThrough: this.sendThrough } : {}),
-            ...(this.mux?.enabled ? { mux: this.mux } : {}),
+            // nor a mux left on from another protocol or transport
+            ...(this.mux?.enabled && this.canEnableMux() ? { mux: this.mux } : {}),
             ...(this.targetStrategy && this.targetStrategy !== 'AsIs' ? { targetStrategy: this.targetStrategy } : {}),
         };
     }
