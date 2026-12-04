@@ -643,8 +643,10 @@ class TlsStreamSettings extends CommonClass {
     }
 
     // A link's "insecure"/"allowInsecure" is not taken over: Xray-core refuses
-    // "allowInsecure" and checks a self-signed server with "pcs" or "vcn".
-    static fromLinkParams(params, defaultAlpn = []) {
+    // "allowInsecure" and checks a self-signed server with a pinned hash or
+    // "vcn". Xray's links carry the hash as "pcs", Hysteria 2 links as
+    // "pinSHA256".
+    static fromLinkParams(params, defaultAlpn = [], pinParam = 'pcs') {
         const alpn = params.get('alpn');
         return new TlsStreamSettings(
             params.get('sni') ?? '',
@@ -652,7 +654,7 @@ class TlsStreamSettings extends CommonClass {
             params.get('fp') ?? '',
             params.get('ech') ?? '',
             params.get('vcn') ?? '',
-            params.get('pcs') ?? '',
+            params.get(pinParam) ?? '',
         );
     }
 
@@ -2149,7 +2151,7 @@ class Outbound extends CommonClass {
         stream.finalmask = FinalMaskStreamSettings.fromShareParam(urlParams.get('fm'))
             ?? FinalMaskStreamSettings.fromLinkParams(urlParams);
 
-        stream.tls = TlsStreamSettings.fromLinkParams(urlParams, ['h3']);
+        stream.tls = TlsStreamSettings.fromLinkParams(urlParams, ['h3'], 'pinSHA256');
         
         let settings = new Outbound.HysteriaSettings(address, port, 2);
         

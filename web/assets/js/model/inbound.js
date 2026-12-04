@@ -2497,6 +2497,9 @@ class Inbound extends XrayCommonClass {
             if (this.stream.tls.settings.pinnedPeerCertSha256?.length > 0) {
                 obj.pcs = this.stream.tls.settings.pinnedPeerCertSha256.join(",");
             }
+            if (this.stream.tls.settings.echConfigList?.length > 0) {
+                obj.ech = this.stream.tls.settings.echConfigList;
+            }
             if (!ObjectUtil.isEmpty(this.stream.tls.settings.verifyPeerCertByName)) {
                 obj.vcn = this.stream.tls.settings.verifyPeerCertByName;
             }

@@ -86,3 +86,39 @@ func TestJsonSubVLESSEncryptionDefaultsToNone(t *testing.T) {
 		t.Fatalf("core refuses the outbound: %v\n%s", err, raw)
 	}
 }
+
+// The JSON subscription is a whole client config, so it has to carry the ECH
+// config list itself for the client to reach an ECH server.
+func TestJsonSubCarriesECHConfigList(t *testing.T) {
+	const ech = "AFz+DQBYAAAgACChJGKLi6aEhSxieCW7+T1IredEW19NBo1c8IhYdKE1UAAk"
+	service := NewSubJsonService("", "", testService())
+	inbound := inboundFor(model.Trojan, `{"clients":[{"password":"tp","email":"e"}]}`,
+		`{"network":"tcp","security":"tls","tlsSettings":{"serverName":"t.example.com","echServerKeys":"secret",
+			"settings":{"fingerprint":"chrome","echConfigList":"`+ech+`"}}}`)
+	inbound.Listen = "10.0.0.1"
+	client := model.Client{Password: "tp", Email: "e"}
+
+	stream := service.streamData(inbound.StreamSettings)
+	raw := service.genOutbound(inbound, stream, client)
+	var outbound struct {
+		StreamSettings struct {
+			TLSSettings map[string]any `json:"tlsSettings"`
+		} `json:"streamSettings"`
+	}
+	if err := json.Unmarshal(raw, &outbound); err != nil {
+		t.Fatalf("outbound: %v", err)
+	}
+	if got := outbound.StreamSettings.TLSSettings["echConfigList"]; got != ech {
+		t.Errorf("echConfigList = %v in %s", got, raw)
+	}
+	if _, ok := outbound.StreamSettings.TLSSettings["echServerKeys"]; ok {
+		t.Errorf("the server key reached the client: %s", raw)
+	}
+	var detour conf.OutboundDetourConfig
+	if err := json.Unmarshal(raw, &detour); err != nil {
+		t.Fatalf("core cannot read the outbound: %v", err)
+	}
+	if _, err := detour.Build(); err != nil {
+		t.Fatalf("core refuses the outbound: %v\n%s", err, raw)
+	}
+}

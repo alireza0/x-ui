@@ -267,6 +267,9 @@ func (s *SubJsonService) tlsData(tData map[string]interface{}) map[string]interf
 	if vcn, ok := tlsClientSettings["verifyPeerCertByName"].(string); ok && vcn != "" {
 		tlsData["verifyPeerCertByName"] = vcn
 	}
+	if ech := echConfigListOf(tlsClientSettings); ech != "" {
+		tlsData["echConfigList"] = ech
+	}
 	return tlsData
 }
 
