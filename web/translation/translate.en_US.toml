@@ -240,13 +240,11 @@
 "testing" = "Testing..."
 "testSuccess" = "Reachable"
 "testFailed" = "Unreachable"
-"strategy" = "Strategy"
 "redirect" = "Redirect"
 "fragment" = "Fragment"
 "packets" = "Packets"
 "length" = "Length"
 "interval" = "Interval"
-"noises" = "Noises"
 "responseType" = "Response Type"
 "inboundTag" = "Inbound Tag"
 "version" = "Version"
@@ -285,6 +283,7 @@
 "dnsAction" = "Action"
 "dnsQType" = "Query Types"
 "dnsRCode" = "Response Code"
+"blockLogLevel" = "Log Level"
 
 [pages.client]
 "add" = "Add Client"

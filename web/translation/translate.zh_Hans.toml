@@ -241,13 +241,11 @@
 "testSuccess" = "可达"
 "testFailed" = "不可达"
 "obtain" = "获取出站失败"
-"strategy" = "策略"
 "redirect" = "重定向"
 "fragment" = "分片"
 "packets" = "数据包"
 "length" = "长度"
 "interval" = "间隔"
-"noises" = "噪声"
 "responseType" = "响应类型"
 "inboundTag" = "入站标签"
 "version" = "版本"
@@ -285,6 +283,7 @@
 "dnsAction" = "动作"
 "dnsQType" = "查询类型"
 "dnsRCode" = "响应码"
+"blockLogLevel" = "日志级别"
 
 [pages.client]
 "add" = "添加客户端"

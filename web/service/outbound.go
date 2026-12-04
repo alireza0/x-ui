@@ -217,15 +217,23 @@ func (s *OutboundService) GetOutboundSummariesJSON() (string, error) {
 	}
 	summaries := make([]map[string]interface{}, 0, len(outbounds))
 	for _, o := range outbounds {
-		var settings interface{}
+		var settings, stream interface{}
 		if len(o.Settings) > 0 {
 			json.Unmarshal([]byte(o.Settings), &settings)
 		}
+		if len(o.StreamSettings) > 0 {
+			json.Unmarshal([]byte(o.StreamSettings), &stream)
+		}
+		// whole enough for the page to save one back without losing anything
 		summaries = append(summaries, map[string]interface{}{
-			"id":       o.Id,
-			"tag":      o.Tag,
-			"protocol": o.Protocol,
-			"settings": settings,
+			"id":             o.Id,
+			"tag":            o.Tag,
+			"protocol":       o.Protocol,
+			"settings":       settings,
+			"streamSettings": stream,
+			"sendThrough":    o.SendThrough,
+			"mux":            o.Mux,
+			"targetStrategy": o.TargetStrategy,
 		})
 	}
 	result, _ := json.Marshal(summaries)

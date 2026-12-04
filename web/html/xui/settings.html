@@ -564,30 +564,6 @@
                         window.location.replace(url);
                     }
                 },
-                addNoise() {
-                    const newNoise = { type: "rand", packet: "10-20", delay: "10-16" };
-                    this.noisesArray = [...this.noisesArray, newNoise];
-                },
-                removeNoise(index) {
-                    const newNoises = [...this.noisesArray];
-                    newNoises.splice(index, 1);
-                    this.noisesArray = newNoises;
-                },
-                updateNoiseType(index, value) {
-                    const updatedNoises = [...this.noisesArray];
-                    updatedNoises[index] = { ...updatedNoises[index], type: value };
-                    this.noisesArray = updatedNoises;
-                },
-                updateNoisePacket(index, value) {
-                    const updatedNoises = [...this.noisesArray];
-                    updatedNoises[index] = { ...updatedNoises[index], packet: value };
-                    this.noisesArray = updatedNoises;
-                },
-                updateNoiseDelay(index, value) {
-                    const updatedNoises = [...this.noisesArray];
-                    updatedNoises[index] = { ...updatedNoises[index], delay: value };
-                    this.noisesArray = updatedNoises;
-                },
                 syncRawRulesText() {
                     const value = this.allSetting?.subJsonRules ?? "";
                     if (value === "") {

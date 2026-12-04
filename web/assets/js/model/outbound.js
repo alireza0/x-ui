@@ -2051,9 +2051,14 @@ class Outbound extends CommonClass {
         return [Protocols.VMess, Protocols.VLESS, Protocols.Trojan, Protocols.Shadowsocks, Protocols.Hysteria, Protocols.Masque].includes(this.protocol);
     }
 
-    // WireGuard picks no transport, but its UDP packets take finalmask's UDP masks.
+    // WireGuard and freedom pick no transport, but their packets take
+    // finalmask's UDP masks, and freedom's connections its TCP masks.
     canEnableUdpMask() {
-        return this.protocol === Protocols.Wireguard;
+        return [Protocols.Wireguard, Protocols.Freedom].includes(this.protocol);
+    }
+
+    canEnableTcpMask() {
+        return this.protocol === Protocols.Freedom;
     }
 
     // Every outbound that dials takes socket options, dialerProxy among them,
@@ -2116,11 +2121,31 @@ class Outbound extends CommonClass {
         if (json.protocol === Protocols.Wireguard && !targetStrategy) {
             targetStrategy = json.settings?.domainStrategy || '';
         }
+        const stream = StreamSettings.fromJson(json.streamSettings);
+        if (json.protocol === Protocols.Freedom) {
+            // The core moves a freedom outbound's targetStrategy, or else its
+            // own domainStrategy, to the socket options, where it is kept.
+            const strategy = [targetStrategy, json.settings?.domainStrategy].find(s => s && s !== 'AsIs');
+            targetStrategy = '';
+            if (strategy && !stream.sockopt?.domainStrategy) {
+                if (!stream.sockopt) stream.sockopt = new SockoptStreamSettings();
+                stream.sockopt.domainStrategy = strategy;
+            }
+            const masks = Outbound.FreedomSettings.legacyMasks(json.settings);
+            if (masks.tcp.length > 0 || masks.udp.length > 0) {
+                const finalmask = stream.finalmask.toJson() || {};
+                stream.finalmask = FinalMaskStreamSettings.fromJson({
+                    ...finalmask,
+                    tcp: [...(finalmask.tcp || []), ...masks.tcp],
+                    udp: [...(finalmask.udp || []), ...masks.udp],
+                });
+            }
+        }
         return new Outbound(
             json.tag,
             json.protocol,
             Outbound.Settings.fromJson(json.protocol, json.settings),
-            StreamSettings.fromJson(json.streamSettings),
+            stream,
             json.sendThrough,
             Mux.fromJson(json.mux),
             targetStrategy,
@@ -2134,7 +2159,7 @@ class Outbound extends CommonClass {
         } else {
             // without a transport only the socket options and the UDP masks apply
             const sockopt = this.stream?.sockopt?.toJson();
-            const finalmask = this.canEnableUdpMask() && this.stream?.hasFinalMask ? this.stream.finalmask.toJson() : undefined;
+            const finalmask = (this.canEnableUdpMask() || this.canEnableTcpMask()) && this.stream?.hasFinalMask ? this.stream.finalmask.toJson() : undefined;
             if (sockopt || finalmask) stream = { finalmask, sockopt };
         }
         let settingsOut = this.settings instanceof CommonClass ? this.settings.toJson() : this.settings;
@@ -2433,28 +2458,18 @@ Outbound.Settings = class extends CommonClass {
         return {};
     }
 };
+// Xray-core reads freedom's own "domainStrategy", "fragment" and "noises" as
+// deprecated stand-ins for the socket options and finalmask, and warns about
+// them on every start; an outbound saved with them loads into those, see
+// Outbound.fromJson.
 Outbound.FreedomSettings = class extends CommonClass {
     constructor(
-        domainStrategy = '',
         redirect = '',
-        fragment = {},
-        noises = [],
         finalRules = []
     ) {
         super();
-        this.domainStrategy = domainStrategy;
         this.redirect = redirect;
-        this.fragment = fragment;
-        this.noises = noises;
         this.finalRules = finalRules;
-    }
-
-    addNoise() {
-        this.noises.push(new Outbound.FreedomSettings.Noise());
-    }
-
-    delNoise(index) {
-        this.noises.splice(index, 1);
     }
 
     addFinalRule() {
@@ -2467,72 +2482,37 @@ Outbound.FreedomSettings = class extends CommonClass {
 
     static fromJson(json = {}) {
         return new Outbound.FreedomSettings(
-            json.domainStrategy,
             json.redirect,
-            json.fragment ? Outbound.FreedomSettings.Fragment.fromJson(json.fragment) : undefined,
-            json.noises ? json.noises.map(noise => Outbound.FreedomSettings.Noise.fromJson(noise)) : undefined,
             json.finalRules ? json.finalRules.map(rule => Outbound.FreedomSettings.FinalRule.fromJson(rule)) : undefined,
         );
     }
 
     toJson() {
         return {
-            domainStrategy: CommonClass.shrinkObject(this.domainStrategy),
             redirect: CommonClass.shrinkObject(this.redirect),
-            fragment: CommonClass.shrinkObject(this.fragment),
-            noises: this.noises.length === 0 ? undefined : Outbound.FreedomSettings.Noise.toJsonArray(this.noises),
             finalRules: this.finalRules.length === 0 ? undefined : Outbound.FreedomSettings.FinalRule.toJsonArray(this.finalRules),
         };
     }
-};
 
-Outbound.FreedomSettings.Fragment = class extends CommonClass {
-    constructor(
-        packets = '1-3',
-        length = '',
-        interval = ''
-    ) {
-        super();
-        this.packets = packets;
-        this.length = length;
-        this.interval = interval;
-    }
-
-    static fromJson(json = {}) {
-        return new Outbound.FreedomSettings.Fragment(
-            json.packets,
-            json.length,
-            json.interval,
-        );
-    }
-};
-
-Outbound.FreedomSettings.Noise = class extends CommonClass {
-    constructor(
-        type = 'rand',
-        packet = '10-20',
-        delay = '10-16'
-    ) {
-        super();
-        this.type = type;
-        this.packet = packet;
-        this.delay = delay;
-    }
-
-    static fromJson(json = {}) {
-        return new Outbound.FreedomSettings.Noise(
-            json.type,
-            json.packet,
-            json.delay,
-        );
-    }
-
-    toJson() {
-        return {
-            type: this.type,
-            packet: this.packet,
-            delay: this.delay,
-        };
+    // The finalmask masks the core makes of freedom's old "fragment" and
+    // "noises": the fragment's interval is the mask's delay, and a noise's
+    // "rand" packet is the length of random bytes.
+    static legacyMasks(json = {}) {
+        const tcp = [], udp = [];
+        const fragment = json.fragment;
+        if (fragment && typeof fragment === 'object' && Object.keys(fragment).length > 0) {
+            const settings = { packets: fragment.packets || 'tlshello', length: fragment.length, delay: fragment.interval };
+            if (fragment.maxSplit) settings.maxSplit = fragment.maxSplit;
+            tcp.push({ type: 'fragment', settings });
+        }
+        const noises = (Array.isArray(json.noises) ? json.noises : []).map(n => {
+            const item = { delay: n.delay };
+            if (n.type === 'rand') item.rand = n.packet;
+            else { item.type = n.type; item.packet = n.packet; }
+            return item;
+        });
+        if (noises.length > 0) udp.push({ type: 'noise', settings: { noise: noises } });
+        return { tcp, udp };
     }
 };
 
@@ -2542,14 +2522,16 @@ Outbound.FreedomSettings.FinalRule = class extends CommonClass {
         network = '',
         port = '',
         ip = '',
-        blockDelay = ''
+        delay = '',
+        logLevel = '',
     ) {
         super();
         this.action = action;
         this.network = network;
         this.port = port;
         this.ip = ip;
-        this.blockDelay = blockDelay;
+        this.delay = delay;
+        this.logLevel = logLevel;
     }
 
     static fromJson(json = {}) {
@@ -2558,17 +2540,22 @@ Outbound.FreedomSettings.FinalRule = class extends CommonClass {
             json.network,
             json.port,
             Array.isArray(json.ip) ? json.ip.join(',') : (json.ip ?? ''),
-            json.blockDelay,
+            // "blockDelay" is what Xray-core v26.11.9 renamed to "delay"
+            json.delay ?? json.blockDelay,
+            json.logLevel,
         );
     }
 
     toJson() {
+        // the core takes a delay and a log level on block rules only
+        const block = this.action === 'block';
         return {
             action: this.action,
             network: CommonClass.shrinkObject(this.network),
             port: CommonClass.shrinkObject(this.port),
             ip: ObjectUtil.isEmpty(this.ip) ? undefined : this.ip.split(',').map(s => s.trim()).filter(s => s.length > 0),
-            blockDelay: CommonClass.shrinkObject(this.blockDelay),
+            delay: block ? CommonClass.shrinkObject(this.delay) : undefined,
+            logLevel: block ? CommonClass.shrinkObject(this.logLevel) : undefined,
         };
     }
 };

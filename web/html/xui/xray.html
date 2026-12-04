@@ -577,17 +577,6 @@
                     "CodeMirror-foldgutter",
                 ],
             },
-            ipv4Settings: {
-                tag: "IPv4",
-                protocol: "freedom",
-                settings: {
-                    domainStrategy: "UseIPv4"
-                }
-            },
-            directSettings: {
-                tag: "direct",
-                protocol: "freedom"
-            },
             routingDomainStrategies: ["AsIs", "IpIfNonMatch", "IpOnDemand"],
             log: {
                 loglevel: ["none", "debug", "info", "warning", "error"],
@@ -1191,21 +1180,33 @@
             },
             observatoryEnable: function () { return this.templateSettings != null && this.templateSettings.observatory != undefined },
             burstObservatoryEnable: function () { return this.templateSettings != null && this.templateSettings.burstObservatory != undefined },
+            // The "direct" outbound's domain strategy, a socket option: Xray-core
+            // reads freedom's own "domainStrategy" only as a deprecated stand-in.
             freedomStrategy: {
                 get: function () {
                     const freedomOutbound = this.loadedOutbounds.find((o) => o.protocol === "freedom" && o.tag == "direct");
-                    if (!freedomOutbound || !freedomOutbound.settings || !freedomOutbound.settings.domainStrategy) return "AsIs";
-                    return freedomOutbound.settings.domainStrategy;
+                    return freedomOutbound?.streamSettings?.sockopt?.domainStrategy
+                        || freedomOutbound?.settings?.domainStrategy || "AsIs";
                 },
                 set: function (newValue) {
                     const freedomOutbound = this.loadedOutbounds.find((o) => o.protocol === "freedom" && o.tag == "direct");
                     if (!freedomOutbound) return;
-                    const settings = freedomOutbound.settings || {};
-                    settings.domainStrategy = newValue;
+                    const settings = { ...(freedomOutbound.settings || {}) };
+                    delete settings.domainStrategy;
+                    const stream = { ...(freedomOutbound.streamSettings || {}) };
+                    stream.sockopt = { ...(stream.sockopt || {}) };
+                    if (newValue && newValue !== "AsIs") stream.sockopt.domainStrategy = newValue;
+                    else delete stream.sockopt.domainStrategy;
+                    if (Object.keys(stream.sockopt).length === 0) delete stream.sockopt;
+                    // the whole outbound, or the update would drop what it leaves out
                     const data = {
                         protocol: freedomOutbound.protocol,
                         tag: freedomOutbound.tag,
                         settings: JSON.stringify(settings, null, 2),
+                        streamSettings: Object.keys(stream).length > 0 ? JSON.stringify(stream, null, 2) : "",
+                        sendThrough: freedomOutbound.sendThrough || "",
+                        mux: freedomOutbound.mux || "",
+                        targetStrategy: freedomOutbound.targetStrategy || "",
                     };
                     HttpUtil.post(`/xui/outbound/update/${freedomOutbound.id}`, data).then(() => this.getXraySetting());
                 }

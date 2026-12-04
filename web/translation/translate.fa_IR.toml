@@ -241,13 +241,11 @@
 "testSuccess" = "در دسترس"
 "testFailed" = "در دسترس نیست"
 "obtain" = "دریافت خروجی‌ها ناموفق بود"
-"strategy" = "استراتژی"
 "redirect" = "تغییر مسیر"
 "fragment" = "فرگمنت"
 "packets" = "بسته‌ها"
 "length" = "طول"
 "interval" = "بازه"
-"noises" = "نویزها"
 "responseType" = "نوع پاسخ"
 "inboundTag" = "برچسب ورودی"
 "version" = "نسخه"
@@ -285,6 +283,7 @@
 "dnsAction" = "عملکرد"
 "dnsQType" = "نوع‌های Query"
 "dnsRCode" = "کد پاسخ"
+"blockLogLevel" = "سطح لاگ"
 
 [pages.client]
 "add" = "کاربر جدید"

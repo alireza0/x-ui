@@ -241,13 +241,11 @@
 "testSuccess" = "Доступен"
 "testFailed" = "Недоступен"
 "obtain" = "Не удалось загрузить исходящие"
-"strategy" = "Стратегия"
 "redirect" = "Перенаправление"
 "fragment" = "Фрагмент"
 "packets" = "Пакеты"
 "length" = "Длина"
 "interval" = "Интервал"
-"noises" = "Шумы"
 "responseType" = "Тип ответа"
 "inboundTag" = "Тег входящего"
 "version" = "Версия"
@@ -285,6 +283,7 @@
 "dnsAction" = "Действие"
 "dnsQType" = "Типы запросов"
 "dnsRCode" = "Код ответа"
+"blockLogLevel" = "Уровень журнала"
 
 [pages.client]
 "add" = "Добавить клиента"

@@ -14,7 +14,8 @@
         <a-form-item label='{{ i18n "pages.xray.outbound.sendThrough" }}'>
             <a-input v-model="outbound.sendThrough"></a-input>
         </a-form-item>
-        <a-form-item label='{{ i18n "pages.xray.outbound.targetStrategy" }}'>
+        <!-- freedom takes its strategy as a socket option -->
+        <a-form-item v-if="outbound.protocol !== Protocols.Freedom" label='{{ i18n "pages.xray.outbound.targetStrategy" }}'>
             <a-select v-model="outbound.targetStrategy" :dropdown-class-name="themeSwitcher.currentTheme">
                 <a-select-option value="">{{ i18n "none" }}</a-select-option>
                 <a-select-option v-for="s in OutboundDomainStrategies" :value="s">[[ s ]]</a-select-option>
@@ -26,66 +27,10 @@
 <a-form :colon="false" :label-col="{ md: {span:8} }" :wrapper-col="{ md: {span:14} }">
 <!-- freedom settings-->
 <template v-if="outbound.protocol === Protocols.Freedom">
-    <a-form-item label='{{ i18n "pages.outbounds.strategy" }}'>
-      <a-select v-model="outbound.settings.domainStrategy" :dropdown-class-name="themeSwitcher.currentTheme">
-        <a-select-option v-for="s in OutboundDomainStrategies" :value="s">[[ s ]]</a-select-option>
-      </a-select>
-    </a-form-item>
+    <!-- the domain strategy, fragment and noises are in the transmission tab, as socket options and finalmask -->
     <a-form-item label='{{ i18n "pages.outbounds.redirect" }}'>
       <a-input v-model="outbound.settings.redirect"></a-input>
     </a-form-item>
-    <a-form-item label='{{ i18n "pages.outbounds.fragment" }}'>
-      <a-switch :checked="Object.keys(outbound.settings.fragment).length >0"
-        @change="checked => outbound.settings.fragment = checked ? new Outbound.FreedomSettings.Fragment() : {}">
-      </a-switch>
-    </a-form-item>
-    <template v-if="Object.keys(outbound.settings.fragment).length >0">
-      <a-form-item label='{{ i18n "pages.outbounds.packets" }}'>
-        <a-select v-model="outbound.settings.fragment.packets" :dropdown-class-name="themeSwitcher.currentTheme">
-          <a-select-option v-for="s in ['1-3','tlshello']" :value="s">[[ s ]]</a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item label='{{ i18n "pages.outbounds.length" }}'>
-        <a-input v-model.trim="outbound.settings.fragment.length"></a-input>
-      </a-form-item>
-      <a-form-item label='{{ i18n "pages.outbounds.interval" }}'>
-        <a-input v-model.trim="outbound.settings.fragment.interval"></a-input>
-      </a-form-item>
-    </template>
-
-    <!-- Switch for Noises -->
-    <a-form-item label='{{ i18n "pages.outbounds.noises" }}'>
-      <a-switch :checked="outbound.settings.noises.length > 0"
-        @change="checked => outbound.settings.noises = checked ? [new Outbound.FreedomSettings.Noise()] : []">
-      </a-switch>
-    </a-form-item>
-
-    <!-- Add Noise Button -->
-    <template v-if="outbound.settings.noises.length > 0">
-      <a-form-item label='{{ i18n "pages.outbounds.noises" }}'>
-        <a-button icon="plus" type="primary" size="small" @click="outbound.settings.addNoise()"></a-button>
-      </a-form-item>
-    
-    <!-- Noise Configurations -->
-      <a-form v-for="(noise, index) in outbound.settings.noises" :key="index" :colon="false" :label-col="{ md: {span:8} }"
-        :wrapper-col="{ md: {span:14} }">
-        <a-divider style="margin:0;"> {{ i18n "pages.inbounds.stream.finalmask.noise" }} [[ index + 1 ]]
-          <a-icon v-if="outbound.settings.noises.length > 1" type="delete" @click="() => outbound.settings.delNoise(index)"
-            style="color: rgb(255, 77, 79); cursor: pointer;"></a-icon>
-        </a-divider>
-        <a-form-item label='{{ i18n "pages.inbounds.stream.hysteria.type" }}'>
-          <a-select v-model="noise.type" :dropdown-class-name="themeSwitcher.currentTheme">
-            <a-select-option v-for="s in ['rand','base64','str','hex']" :value="s">[[ s ]]</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.packet" }}'>
-          <a-input v-model.trim="noise.packet"></a-input>
-        </a-form-item>
-        <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.delay" }}'>
-          <a-input v-model.trim="noise.delay"></a-input>
-        </a-form-item>
-      </a-form>
-    </template>
 
     <!-- Final Rules -->
     <a-form-item label='{{ i18n "pages.outbounds.finalRules" }}'>
@@ -119,9 +64,17 @@
         <a-form-item label='{{ i18n "address" }}'>
           <a-input v-model.trim="rule.ip" placeholder="1.1.1.1/32, 10.0.0.0/8"></a-input>
         </a-form-item>
-        <a-form-item label='{{ i18n "pages.outbounds.blockDelay" }}'>
-          <a-input v-model.trim="rule.blockDelay" placeholder="30-90"></a-input>
-        </a-form-item>
+        <template v-if="rule.action === 'block'">
+          <a-form-item label='{{ i18n "pages.outbounds.blockDelay" }}'>
+            <a-input v-model.trim="rule.delay" placeholder="30-90"></a-input>
+          </a-form-item>
+          <a-form-item label='{{ i18n "pages.outbounds.blockLogLevel" }}'>
+            <a-select v-model="rule.logLevel" :dropdown-class-name="themeSwitcher.currentTheme">
+              <a-select-option value="">Default (info)</a-select-option>
+              <a-select-option v-for="l in ['debug', 'info', 'warning', 'error', 'none']" :value="l">[[ l ]]</a-select-option>
+            </a-select>
+          </a-form-item>
+        </template>
       </a-form>
     </template>
   </template>
@@ -895,8 +848,8 @@
 
 <!-- finalmask settings -->
 <template v-if="outbound.canEnableStream() || outbound.canEnableUdpMask()">
-    <!-- TCP Masks (RAW, WS, HTTPUpgrade, gRPC, XHTTP) -->
-    <template v-if="outbound.canEnableStream() && ['tcp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'masque', 'xdrive'].includes(outbound.stream.network)">
+    <!-- TCP Masks (RAW, WS, HTTPUpgrade, gRPC, XHTTP, freedom) -->
+    <template v-if="outbound.canEnableTcpMask() || outbound.canEnableStream() && ['tcp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'masque', 'xdrive'].includes(outbound.stream.network)">
         <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.tcpMasks" }}'>
             <a-button icon="plus" type="primary" size="small"
                 @click="outbound.stream.addTcpMask('header-custom')"></a-button>
@@ -1004,7 +957,7 @@
     <template v-if="outbound.canEnableUdpMask() || ['kcp', 'xhttp', 'masque'].includes(outbound.stream.network) || outbound.protocol === Protocols.Hysteria">
     <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.udpMasks" }}'>
     <a-button icon="plus" type="primary" size="small"
-        @click="outbound.stream.addUdpMask([Protocols.Hysteria, Protocols.Masque].includes(outbound.protocol) ? 'salamander' : 'mkcp-legacy')"></a-button>
+        @click="outbound.stream.addUdpMask([Protocols.Hysteria, Protocols.Masque].includes(outbound.protocol) ? 'salamander' : outbound.stream.network === 'kcp' && !outbound.canEnableUdpMask() ? 'mkcp-legacy' : 'noise')"></a-button>
     </a-form-item>
     <template
     v-if="outbound.stream.finalmask.udp && outbound.stream.finalmask.udp.length > 0">

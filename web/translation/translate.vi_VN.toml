@@ -241,13 +241,11 @@
 "testSuccess" = "Có thể kết nối"
 "testFailed" = "Không thể kết nối"
 "obtain" = "Không thể tải outbounds"
-"strategy" = "Chiến lược"
 "redirect" = "Chuyển hướng"
 "fragment" = "Fragment"
 "packets" = "Gói tin"
 "length" = "Độ dài"
 "interval" = "Khoảng"
-"noises" = "Nhiễu"
 "responseType" = "Loại phản hồi"
 "inboundTag" = "Thẻ Inbound"
 "version" = "Phiên bản"
@@ -285,6 +283,7 @@
 "dnsAction" = "Hành động"
 "dnsQType" = "Loại truy vấn"
 "dnsRCode" = "Mã phản hồi"
+"blockLogLevel" = "Mức log"
 
 [pages.client]
 "add" = "Thêm máy khách"
