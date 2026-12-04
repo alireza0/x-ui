@@ -174,6 +174,30 @@ func TestShadowsocksEncodesTheRightPassword(t *testing.T) {
 // Xray's share link standard carries the whole finalmask as JSON in "fm", and
 // port hopping, which the inbound keeps as quicParams.udpHop for share links,
 // has to reach the client as the udphop mask.
+// Xray-core only accepts the udphop mask, which opens its own sockets, at the
+// end of the "udp" list, so next to another UDP mask it has to come last.
+func TestLinkPutsUDPHopMaskLast(t *testing.T) {
+	stream := `{"network":"kcp","finalmask":{
+		"udp":[{"type":"salamander","settings":{"password":"p"}}],
+		"quicParams":{"udpHop":{"ports":"20000-30000"}}}}`
+	link := testService().getLink(inboundFor("vless", `{"clients":[{"id":"11111111-2222-3333-4444-555555555555","email":"e"}]}`, stream), "e")
+	parsed, err := url.Parse(link)
+	if err != nil {
+		t.Fatalf("unparsable link %q", link)
+	}
+	var fm map[string]any
+	if err := json.Unmarshal([]byte(parsed.Query().Get("fm")), &fm); err != nil {
+		t.Fatalf("fm is not JSON in %s", link)
+	}
+	var want map[string]any
+	json.Unmarshal([]byte(`{"udp":[
+		{"type":"salamander","settings":{"password":"p"}},
+		{"type":"udphop","settings":{"mode":"intervalLocal,intervalRemote","remotePorts":"20000-30000"}}]}`), &want)
+	if !reflect.DeepEqual(fm, want) {
+		t.Errorf("fm = %v, want %v", fm, want)
+	}
+}
+
 func TestLinksCarryFinalmask(t *testing.T) {
 	stream := `{"network":"xhttp","xhttpSettings":{"path":"/x","mode":"auto"},"finalmask":{
 		"tcp":[{"type":"header-custom","settings":{"clients":[[{"type":"hex","packet":"0d0a"}]]}}],

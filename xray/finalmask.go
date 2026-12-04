@@ -1,6 +1,9 @@
 package xray
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Xray-core v26.9.30 dropped "finalmask.quicParams.udpHop" in favour of a
 // client-only "udphop" UDP mask. The panel still keeps the port range in the
@@ -28,8 +31,8 @@ func TakeUDPHop(stream map[string]any) map[string]any {
 
 // MoveUDPHopToMask rewrites quicParams.udpHop of a client stream into the
 // "udphop" UDP mask, which reproduces the old hopping: a fresh local socket to
-// another server port on every interval. The mask goes first, since the core
-// rejects a mask that opens its own sockets anywhere else.
+// another server port on every interval. The mask goes last, since the core
+// rejects a mask that opens its own sockets anywhere else (see SortUDPMasks).
 func MoveUDPHopToMask(stream map[string]any) bool {
 	udpHop := TakeUDPHop(stream)
 	ports, ok := udpHop["ports"]
@@ -53,11 +56,48 @@ func MoveUDPHopToMask(stream map[string]any) bool {
 	udp, _ := finalmask["udp"].([]any)
 	for _, mask := range udp {
 		if m, _ := mask.(map[string]any); m["type"] == "udphop" {
+			SortUDPMasks(stream)
 			return true
 		}
 	}
-	finalmask["udp"] = append([]any{map[string]any{"type": "udphop", "settings": settings}}, udp...)
+	finalmask["udp"] = append(udp, map[string]any{"type": "udphop", "settings": settings})
+	SortUDPMasks(stream)
 	return true
+}
+
+// udpMaskOrder ranks a UDP mask for SortUDPMasks. Xray-core reverses the
+// "udp" list, so its last entry wraps the raw socket and the first one is the
+// outermost layer. A mask that opens its own sockets (udphop, xicmp) is only
+// accepted last; Realm sends STUN and hole punching through the socket it
+// wraps, so it comes right before that, and everything else keeps its order
+// in front of both.
+func udpMaskOrder(mask any) int {
+	m, _ := mask.(map[string]any)
+	switch m["type"] {
+	case "udphop", "xicmp":
+		return 2
+	case "realm":
+		return 1
+	}
+	return 0
+}
+
+// SortUDPMasks puts the UDP masks of a stream settings map in the order the
+// core accepts, and reports whether anything moved. The panel saved socket
+// masks first up to v1.15.0, which the core refuses with "incorrect index"
+// as soon as another UDP mask is next to them.
+func SortUDPMasks(stream map[string]any) bool {
+	finalmask, _ := stream["finalmask"].(map[string]any)
+	udp, ok := finalmask["udp"].([]any)
+	if !ok || slices.IsSortedFunc(udp, compareUDPMasks) {
+		return false
+	}
+	slices.SortStableFunc(udp, compareUDPMasks)
+	return true
+}
+
+func compareUDPMasks(a, b any) int {
+	return udpMaskOrder(a) - udpMaskOrder(b)
 }
 
 // Xray-core v26.10.10 changed the xDNS mask again: a domain lists its "names"

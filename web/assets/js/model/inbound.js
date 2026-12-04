@@ -1597,13 +1597,14 @@ class UdpMask extends XrayCommonClass {
         return out;
     }
 
-    // Masks that open their own sockets, so Xray-core only accepts them first.
+    // Masks that open their own sockets. Xray-core reverses the "udp" list,
+    // so its last entry wraps the socket, and only accepts these last.
     get dialsItself() {
         return this.type === 'xicmp';
     }
 
-    // Save order: masks with their own sockets first, then Realm, which needs
-    // the raw socket for STUN and hole punching, then everything else.
+    // Save order, ascending: everything else first, then Realm, which needs
+    // the raw socket for STUN and hole punching, then the socket masks.
     get order() {
         return this.dialsItself ? 2 : this.type === 'realm' ? 1 : 0;
     }
@@ -1889,7 +1890,7 @@ class FinalMaskStreamSettings extends XrayCommonClass {
         const result = {};
         if (this.udp && this.udp.length > 0) {
             result.udp = [...this.udp]
-                .sort((a, b) => b.order - a.order)
+                .sort((a, b) => a.order - b.order)
                 .map(udp => udp.toJson());
         }
         if (this.tcp && this.tcp.length > 0) result.tcp = this.tcp.map(tcp => tcp.toJson());
@@ -2291,7 +2292,8 @@ class Inbound extends XrayCommonClass {
             if (udpHop.ports) {
                 const settings = { mode: 'intervalLocal,intervalRemote', remotePorts: String(udpHop.ports) };
                 if (udpHop.interval) settings.interval = String(udpHop.interval);
-                fm.udp = [{ type: 'udphop', settings }, ...(fm.udp || [])];
+                // last, where the core accepts a mask with its own socket
+                fm.udp = [...(fm.udp || []), { type: 'udphop', settings }];
             }
         }
         return Object.keys(fm).length > 0 ? fm : undefined;

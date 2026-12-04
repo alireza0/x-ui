@@ -1142,13 +1142,14 @@ class UdpMask extends CommonClass {
         return out;
     }
 
-    // Masks that open their own sockets, so Xray-core only accepts them first.
+    // Masks that open their own sockets. Xray-core reverses the "udp" list,
+    // so its last entry wraps the socket, and only accepts these last.
     get dialsItself() {
         return ['udphop', 'xicmp'].includes(this.type);
     }
 
-    // Save order: masks with their own sockets first, then Realm, which needs
-    // the raw socket for STUN and hole punching, then everything else.
+    // Save order, ascending: everything else first, then Realm, which needs
+    // the raw socket for STUN and hole punching, then the socket masks.
     get order() {
         return this.dialsItself ? 2 : this.type === 'realm' ? 1 : 0;
     }
@@ -1430,7 +1431,7 @@ class FinalMaskStreamSettings extends CommonClass {
         // Xray-core v26.9.30 moved port hopping from quicParams.udpHop to a mask.
         const udpHop = json.quicParams?.udpHop;
         if (udpHop?.ports && !udp.some(m => m.type === 'udphop')) {
-            udp.unshift(FinalMaskStreamSettings.udpHopMask(udpHop.ports, udpHop.interval));
+            udp.push(FinalMaskStreamSettings.udpHopMask(udpHop.ports, udpHop.interval));
         }
         return new FinalMaskStreamSettings(
             udp,
@@ -1442,15 +1443,15 @@ class FinalMaskStreamSettings extends CommonClass {
     static fromLinkParams(params) {
         const qp = QuicParams.fromLinkParams(params);
         const udpMasks = [];
-        const mport = params.get('mport') ?? params.get('udphopPort');
-        if (mport) {
-            udpMasks.push(FinalMaskStreamSettings.udpHopMask(mport, params.get('udphopInterval')));
-        }
         if (params.has('obfs')) {
             udpMasks.push({
                 type: params.get('obfs'),
                 settings: { password: params.get('obfs-password') ?? '' },
             });
+        }
+        const mport = params.get('mport') ?? params.get('udphopPort');
+        if (mport) {
+            udpMasks.push(FinalMaskStreamSettings.udpHopMask(mport, params.get('udphopInterval')));
         }
         return new FinalMaskStreamSettings(udpMasks, [], qp.toJson() ? qp : undefined);
     }
@@ -1484,7 +1485,7 @@ class FinalMaskStreamSettings extends CommonClass {
         const result = {};
         if (this.udp && this.udp.length > 0) {
             result.udp = [...this.udp]
-                .sort((a, b) => b.order - a.order)
+                .sort((a, b) => a.order - b.order)
                 .map(udp => udp.toJson());
         }
         if (this.tcp && this.tcp.length > 0) result.tcp = this.tcp.map(tcp => tcp.toJson());
