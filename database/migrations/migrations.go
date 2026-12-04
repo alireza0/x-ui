@@ -16,6 +16,7 @@ const (
 	VersionXDNS      = 10
 	VersionXDrive    = 11
 	VersionUDPMasks  = 12
+	VersionInsecure  = 13
 )
 
 type migration struct {
@@ -35,6 +36,7 @@ var registry = []migration{
 	{VersionXDNS, migrateV010XDNS},
 	{VersionXDrive, migrateV011XDrive},
 	{VersionUDPMasks, migrateV012UDPMaskOrder},
+	{VersionInsecure, migrateV013AllowInsecure},
 }
 
 func Run(db *gorm.DB) error {

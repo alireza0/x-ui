@@ -61,6 +61,9 @@ func (s *OutboundService) AddOutbound(outbound *model.Outbound) (*model.Outbound
 	if err = xray.CheckXDriveOutbound(outbound.Protocol, outbound.Settings, outbound.StreamSettings, outbound.Mux); err != nil {
 		return outbound, false, err
 	}
+	if err = xray.CheckOutboundTLS(outbound.StreamSettings); err != nil {
+		return outbound, false, err
+	}
 
 	db := database.GetDB()
 	var maxSort int
@@ -125,6 +128,9 @@ func (s *OutboundService) UpdateOutbound(outbound *model.Outbound) (*model.Outbo
 		return outbound, false, common.NewError("Tag already exists:", outbound.Tag)
 	}
 	if err = xray.CheckXDriveOutbound(outbound.Protocol, outbound.Settings, outbound.StreamSettings, outbound.Mux); err != nil {
+		return outbound, false, err
+	}
+	if err = xray.CheckOutboundTLS(outbound.StreamSettings); err != nil {
 		return outbound, false, err
 	}
 

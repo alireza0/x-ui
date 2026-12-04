@@ -583,7 +583,6 @@ class TlsStreamSettings extends CommonClass {
         serverName = '',
         alpn = [],
         fingerprint = '',
-        allowInsecure = false,
         echConfigList = '',
         verifyPeerCertByName = '',
         pinnedPeerCertSha256 = '',
@@ -596,7 +595,6 @@ class TlsStreamSettings extends CommonClass {
         this.serverName = serverName;
         this.alpn = alpn;
         this.fingerprint = fingerprint;
-        this.allowInsecure = allowInsecure == '1' || allowInsecure == true || allowInsecure === 'true';
         this.echConfigList = echConfigList;
         this.verifyPeerCertByName = verifyPeerCertByName;
         this.pinnedPeerCertSha256 = pinnedPeerCertSha256;
@@ -621,7 +619,6 @@ class TlsStreamSettings extends CommonClass {
             json.serverName,
             json.alpn,
             json.fingerprint,
-            json.allowInsecure,
             json.echConfigList,
             json.verifyPeerCertByName,
             json.pinnedPeerCertSha256,
@@ -632,13 +629,14 @@ class TlsStreamSettings extends CommonClass {
         );
     }
 
+    // A link's "insecure"/"allowInsecure" is not taken over: Xray-core refuses
+    // "allowInsecure" and checks a self-signed server with "pcs" or "vcn".
     static fromLinkParams(params, defaultAlpn = []) {
         const alpn = params.get('alpn');
         return new TlsStreamSettings(
             params.get('sni') ?? '',
             alpn ? alpn.split(',') : defaultAlpn,
             params.get('fp') ?? '',
-            params.get('insecure') ?? params.get('allowInsecure') ?? false,
             params.get('ech') ?? '',
             params.get('vcn') ?? '',
             params.get('pcs') ?? '',
@@ -650,7 +648,6 @@ class TlsStreamSettings extends CommonClass {
             serverName: CommonClass.shrinkObject(this.serverName),
             alpn: this.alpn.length > 0 ? this.alpn : undefined,
             fingerprint: CommonClass.shrinkObject(this.fingerprint),
-            allowInsecure: this.allowInsecure ? true : undefined,
             echConfigList: CommonClass.shrinkObject(this.echConfigList),
             verifyPeerCertByName: CommonClass.shrinkObject(this.verifyPeerCertByName),
             pinnedPeerCertSha256: CommonClass.shrinkObject(this.pinnedPeerCertSha256),
@@ -2029,7 +2026,6 @@ class Outbound extends CommonClass {
                 json.sni,
                 json.alpn ? json.alpn.split(',') : [],
                 json.fp,
-                json.allowInsecure,
                 json.ech ?? '',
                 json.vcn ?? '',
                 json.pcs ?? '');

@@ -179,9 +179,6 @@ func (s *SubJsonService) getConfig(inbound *model.Inbound, client model.Client, 
 			if alpnValue, ok := extPrxy["alpn"].([]interface{}); ok && len(alpnValue) > 0 {
 				newTlsSettings["alpn"] = alpnValue
 			}
-			if allowInsecureValue, ok := extPrxy["allowInsecure"].(bool); ok && allowInsecureValue {
-				newTlsSettings["allowInsecure"] = "1"
-			}
 			newStream["tlsSettings"] = newTlsSettings
 		}
 
@@ -258,9 +255,8 @@ func (s *SubJsonService) tlsData(tData map[string]interface{}) map[string]interf
 
 	tlsData["serverName"] = tData["serverName"]
 	tlsData["alpn"] = tData["alpn"]
-	if allowInsecure, ok := tlsClientSettings["allowInsecure"].(bool); ok {
-		tlsData["allowInsecure"] = allowInsecure
-	}
+	// "allowInsecure" stays a share link hint: Xray-core refuses it in a
+	// config, and checks a self-signed server with the pinned hash instead.
 	if fingerprint, ok := tlsClientSettings["fingerprint"].(string); ok {
 		tlsData["fingerprint"] = fingerprint
 	}
