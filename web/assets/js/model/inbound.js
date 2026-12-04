@@ -1604,9 +1604,11 @@ class UdpMask extends XrayCommonClass {
     }
 
     // Save order, ascending: everything else first, then Realm, which needs
-    // the raw socket for STUN and hole punching, then the socket masks.
+    // the raw socket for STUN and hole punching, then xDNS, which drops the
+    // connection it is handed on the client, then the socket masks.
     get order() {
-        return this.dialsItself ? 2 : this.type === 'realm' ? 1 : 0;
+        if (this.dialsItself) return 3;
+        return { xdns: 2, realm: 1 }[this.type] ?? 0;
     }
 
     static fromJson(json = {}) {

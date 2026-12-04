@@ -1317,6 +1317,7 @@ func addFinalMaskParam(params map[string]string, stream map[string]interface{}) 
 		return
 	}
 	xray.MoveUDPHopToMask(clientStream)
+	xray.SortUDPMasks(clientStream)
 	xray.DropFilterMasks(clientStream)
 	fm, _ := clientStream["finalmask"].(map[string]interface{})
 	if len(fm) == 0 {

@@ -54,3 +54,58 @@ func TestXrayConfigShadowsocksWithoutEnabledUsers(t *testing.T) {
 		t.Fatal("the single-user 2022-blake3-chacha20-poly1305 inbound was left out")
 	}
 }
+
+// Inbounds and outbounds saved or imported from v1.13.0-v1.15.0 can keep the
+// socket UDP masks first, which the core refuses; the config is sorted on the
+// way out whatever the database holds.
+func TestXrayConfigSortsUDPMasks(t *testing.T) {
+	newSettingService(t)
+	db := database.GetDB()
+	const wrong = `{"network":"kcp","finalmask":{"udp":[{"type":"xicmp","settings":{}},{"type":"salamander","settings":{"password":"x"}}]}}`
+	if err := db.Create(&model.Inbound{UserId: 1, Port: 1001, Tag: "kcp", Protocol: model.VLESS, Enable: true,
+		Settings: `{"clients":[],"decryption":"none"}`, StreamSettings: wrong}).Error; err != nil {
+		t.Fatalf("seed inbound: %v", err)
+	}
+	if err := db.Create(&model.Outbound{Tag: "hy", Protocol: "hysteria", Settings: `{}`,
+		StreamSettings: `{"network":"hysteria","finalmask":{"udp":[{"type":"udphop","settings":{}},{"type":"salamander","settings":{"password":"x"}}]}}`}).Error; err != nil {
+		t.Fatalf("seed outbound: %v", err)
+	}
+
+	config, err := (&XrayService{}).GetXrayConfig()
+	if err != nil {
+		t.Fatalf("GetXrayConfig: %v", err)
+	}
+	lastMask := func(raw []byte) any {
+		var stream struct {
+			Finalmask struct {
+				UDP []struct {
+					Type string `json:"type"`
+				} `json:"udp"`
+			} `json:"finalmask"`
+		}
+		if err := json.Unmarshal(raw, &stream); err != nil {
+			t.Fatalf("stream: %v", err)
+		}
+		return stream.Finalmask.UDP[len(stream.Finalmask.UDP)-1].Type
+	}
+	checked := 0
+	for _, inbound := range config.InboundConfigs {
+		if inbound.Tag == "kcp" {
+			checked++
+			if lastMask(inbound.StreamSettings) != "xicmp" {
+				t.Fatalf("inbound masks not sorted: %s", inbound.StreamSettings)
+			}
+		}
+	}
+	for _, outbound := range config.OutboundConfigs {
+		if outbound.Tag == "hy" {
+			checked++
+			if lastMask(outbound.StreamSettings) != "udphop" {
+				t.Fatalf("outbound masks not sorted: %s", outbound.StreamSettings)
+			}
+		}
+	}
+	if checked != 2 {
+		t.Fatalf("checked %d of the 2 seeded streams", checked)
+	}
+}
