@@ -502,8 +502,8 @@ class XhttpExtraSettings extends XrayCommonClass {
         xPaddingPlacement = '',
         xPaddingMethod = '',
         uplinkHTTPMethod = '',
-        sessionPlacement = '',
-        sessionKey = '',
+        sessionIDPlacement = '',
+        sessionIDKey = '',
         seqPlacement = '',
         seqKey = '',
         uplinkDataPlacement = '',
@@ -528,8 +528,8 @@ class XhttpExtraSettings extends XrayCommonClass {
         this.xPaddingPlacement = xPaddingPlacement;
         this.xPaddingMethod = xPaddingMethod;
         this.uplinkHTTPMethod = uplinkHTTPMethod;
-        this.sessionPlacement = sessionPlacement;
-        this.sessionKey = sessionKey;
+        this.sessionIDPlacement = sessionIDPlacement;
+        this.sessionIDKey = sessionIDKey;
         this.seqPlacement = seqPlacement;
         this.seqKey = seqKey;
         this.uplinkDataPlacement = uplinkDataPlacement;
@@ -594,7 +594,7 @@ class XhttpExtraSettings extends XrayCommonClass {
             'scMaxBufferedPosts', 'scStreamUpServerSecs', 'noSSEHeader', 'serverMaxHeaderBytes',
             'xPaddingBytes', 'xPaddingObfsMode', 'xPaddingKey', 'xPaddingHeader',
             'xPaddingPlacement', 'xPaddingMethod',
-            'uplinkHTTPMethod', 'sessionPlacement', 'sessionKey',
+            'uplinkHTTPMethod', 'sessionIDPlacement', 'sessionIDKey',
             'seqPlacement', 'seqKey',
             'uplinkDataPlacement', 'uplinkDataKey', 'uplinkChunkSize',
             'noGRPCHeader', 'scMaxEachPostBytes', 'scMinPostsIntervalMs',
@@ -618,8 +618,8 @@ class XhttpExtraSettings extends XrayCommonClass {
             xPaddingPlacement: json.xPaddingPlacement,
             xPaddingMethod: json.xPaddingMethod,
             uplinkHTTPMethod: json.uplinkHTTPMethod,
-            sessionPlacement: json.sessionPlacement,
-            sessionKey: json.sessionKey,
+            sessionIDPlacement: json.sessionIDPlacement,
+            sessionIDKey: json.sessionIDKey,
             seqPlacement: json.seqPlacement,
             seqKey: json.seqKey,
             uplinkDataPlacement: json.uplinkDataPlacement,
@@ -656,8 +656,8 @@ class XhttpExtraSettings extends XrayCommonClass {
             xPaddingPlacement: XrayCommonClass.shrinkObject(this.xPaddingPlacement),
             xPaddingMethod: XrayCommonClass.shrinkObject(this.xPaddingMethod),
             uplinkHTTPMethod: XrayCommonClass.shrinkObject(this.uplinkHTTPMethod),
-            sessionPlacement: XrayCommonClass.shrinkObject(this.sessionPlacement),
-            sessionKey: XrayCommonClass.shrinkObject(this.sessionKey),
+            sessionIDPlacement: XrayCommonClass.shrinkObject(this.sessionIDPlacement),
+            sessionIDKey: XrayCommonClass.shrinkObject(this.sessionIDKey),
             seqPlacement: XrayCommonClass.shrinkObject(this.seqPlacement),
             seqKey: XrayCommonClass.shrinkObject(this.seqKey),
             uplinkDataPlacement: XrayCommonClass.shrinkObject(this.uplinkDataPlacement),

@@ -104,7 +104,7 @@
             </a-select>
         </a-form-item>
         <a-form-item label='{{ i18n "pages.inbounds.stream.xhttp.sessionPlacement" }}'>
-            <a-select v-model="inbound.stream.xhttp.extra.sessionPlacement"
+            <a-select v-model="inbound.stream.xhttp.extra.sessionIDPlacement"
                 :dropdown-class-name="themeSwitcher.currentTheme">
                 <a-select-option value>Default (path)</a-select-option>
                 <a-select-option value="path">path</a-select-option>
@@ -114,8 +114,8 @@
             </a-select>
         </a-form-item>
         <a-form-item label='{{ i18n "pages.inbounds.stream.xhttp.sessionKey" }}'
-            v-if="inbound.stream.xhttp.extra.sessionPlacement && inbound.stream.xhttp.extra.sessionPlacement !== 'path'">
-            <a-input v-model.trim="inbound.stream.xhttp.extra.sessionKey"
+            v-if="inbound.stream.xhttp.extra.sessionIDPlacement && inbound.stream.xhttp.extra.sessionIDPlacement !== 'path'">
+            <a-input v-model.trim="inbound.stream.xhttp.extra.sessionIDKey"
                 placeholder="x_session"></a-input>
         </a-form-item>
         <a-form-item label='{{ i18n "pages.inbounds.stream.xhttp.seqPlacement" }}'>

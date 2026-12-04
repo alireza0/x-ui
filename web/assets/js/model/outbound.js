@@ -365,8 +365,8 @@ class XhttpExtraSettings extends CommonClass {
         xPaddingPlacement = '',
         xPaddingMethod = '',
         uplinkHTTPMethod = '',
-        sessionPlacement = '',
-        sessionKey = '',
+        sessionIDPlacement = '',
+        sessionIDKey = '',
         seqPlacement = '',
         seqKey = '',
         uplinkDataPlacement = '',
@@ -387,8 +387,8 @@ class XhttpExtraSettings extends CommonClass {
         this.xPaddingPlacement = xPaddingPlacement;
         this.xPaddingMethod = xPaddingMethod;
         this.uplinkHTTPMethod = uplinkHTTPMethod;
-        this.sessionPlacement = sessionPlacement;
-        this.sessionKey = sessionKey;
+        this.sessionIDPlacement = sessionIDPlacement;
+        this.sessionIDKey = sessionIDKey;
         this.seqPlacement = seqPlacement;
         this.seqKey = seqKey;
         this.uplinkDataPlacement = uplinkDataPlacement;
@@ -452,7 +452,7 @@ class XhttpExtraSettings extends CommonClass {
             'headers',
             'xPaddingBytes', 'xPaddingObfsMode', 'xPaddingKey', 'xPaddingHeader',
             'xPaddingPlacement', 'xPaddingMethod',
-            'uplinkHTTPMethod', 'sessionPlacement', 'sessionKey',
+            'uplinkHTTPMethod', 'sessionIDPlacement', 'sessionIDKey',
             'seqPlacement', 'seqKey',
             'uplinkDataPlacement', 'uplinkDataKey', 'uplinkChunkSize',
             'scMaxEachPostBytes', 'noGRPCHeader', 'scMinPostsIntervalMs',
@@ -477,8 +477,8 @@ class XhttpExtraSettings extends CommonClass {
             xPaddingPlacement: json.xPaddingPlacement,
             xPaddingMethod: json.xPaddingMethod,
             uplinkHTTPMethod: json.uplinkHTTPMethod,
-            sessionPlacement: json.sessionPlacement,
-            sessionKey: json.sessionKey,
+            sessionIDPlacement: json.sessionIDPlacement,
+            sessionIDKey: json.sessionIDKey,
             seqPlacement: json.seqPlacement,
             seqKey: json.seqKey,
             uplinkDataPlacement: json.uplinkDataPlacement,
@@ -516,8 +516,8 @@ class XhttpExtraSettings extends CommonClass {
             xPaddingPlacement: CommonClass.shrinkObject(this.xPaddingPlacement),
             xPaddingMethod: CommonClass.shrinkObject(this.xPaddingMethod),
             uplinkHTTPMethod: CommonClass.shrinkObject(this.uplinkHTTPMethod),
-            sessionPlacement: CommonClass.shrinkObject(this.sessionPlacement),
-            sessionKey: CommonClass.shrinkObject(this.sessionKey),
+            sessionIDPlacement: CommonClass.shrinkObject(this.sessionIDPlacement),
+            sessionIDKey: CommonClass.shrinkObject(this.sessionIDKey),
             seqPlacement: CommonClass.shrinkObject(this.seqPlacement),
             seqKey: CommonClass.shrinkObject(this.seqKey),
             uplinkDataPlacement: CommonClass.shrinkObject(this.uplinkDataPlacement),
