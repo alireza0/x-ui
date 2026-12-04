@@ -2030,12 +2030,66 @@ class Outbound extends CommonClass {
             case Protocols.VLESS:
             case Protocols.Trojan:
             case 'ss':
-                return this.fromParamLink(link);
+                return this.fromParamLink(Outbound.ssSIP002(link));
             case 'hysteria2':
-            case Protocols.Hysteria:
+            case 'hy2':
                 return this.fromHysteriaLink(link);
+            // a hysteria:// link is Hysteria 1, which Xray-core does not speak
+            case Protocols.Hysteria:
+                return null;
             default:
                 return null;
+        }
+    }
+
+    // A link from before finalmask gives mKCP's header type and seed, which
+    // the core takes as mkcp-legacy masks: the seed encrypts, the header goes
+    // outside it.
+    static kcpLegacyMasks(headerType, seed) {
+        const masks = [];
+        if (seed) masks.push({ type: 'mkcp-legacy', settings: { value: seed } });
+        // the old "wechat-video" header is the mask's "wechat"
+        const header = headerType === 'wechat-video' ? 'wechat' : headerType;
+        if (header && header !== 'none') masks.push({ type: 'mkcp-legacy', settings: { header } });
+        return masks;
+    }
+
+    static decodeLinkPart(text) {
+        try {
+            return decodeURIComponent(text);
+        } catch (_) {
+            return text;
+        }
+    }
+
+    // The userinfo of a SIP002 link: "method:password" in base64url, or as
+    // percent-encoded text for the 2022 ciphers.
+    static ssUserInfo(userData) {
+        const text = Outbound.decodeLinkPart(userData);
+        if (text.includes(':')) return text.split(':');
+        try {
+            const base64 = text.replace(/-/g, '+').replace(/_/g, '/');
+            const decoded = atob(base64 + '='.repeat((4 - base64.length % 4) % 4));
+            return decoded.includes(':') ? decoded.split(':') : null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    // A link in the form before SIP002, "ss://" and base64 of the whole
+    // "method:password@host:port", rewritten as SIP002.
+    static ssSIP002(link) {
+        const [main, hash = ''] = link.split('#');
+        const body = main.substring('ss://'.length);
+        if (body.includes('@')) return link;
+        try {
+            const decoded = atob(body.replace(/-/g, '+').replace(/_/g, '/'));
+            const at = decoded.lastIndexOf('@');
+            if (at < 0) return link;
+            const userInfo = btoa(decoded.substring(0, at)).replace(/=+$/, '');
+            return 'ss://' + userInfo + '@' + decoded.substring(at + 1) + (hash ? '#' + hash : '');
+        } catch (_) {
+            return link;
         }
     }
 
@@ -2051,8 +2105,8 @@ class Outbound extends CommonClass {
                 json.path ?? '');
         } else if (network === 'kcp') {
             stream.kcp = new KcpStreamSettings();
-            stream.type = json.type;
-            stream.seed = json.path;
+            const masks = Outbound.kcpLegacyMasks(json.type, json.path);
+            if (masks.length > 0) stream.finalmask = new FinalMaskStreamSettings(masks);
         } else if (network === 'ws') {
             stream.ws = new WsStreamSettings(json.path, json.host);
         } else if (network === 'grpc') {
@@ -2098,8 +2152,8 @@ class Outbound extends CommonClass {
             stream.tcp = new TcpStreamSettings(headerType ?? 'none', host, path);
         } else if (type === 'kcp') {
             stream.kcp = new KcpStreamSettings();
-            stream.kcp.type = headerType ?? 'none';
-            stream.kcp.seed = path;
+            const masks = Outbound.kcpLegacyMasks(headerType, url.searchParams.get('seed') ?? path);
+            if (masks.length > 0) stream.finalmask = new FinalMaskStreamSettings(masks);
         } else if (type === 'ws') {
             stream.ws = new WsStreamSettings(path, host);
         } else if (type === 'grpc') {
@@ -2142,7 +2196,8 @@ class Outbound extends CommonClass {
         port *= 1;
         if (protocol == 'ss') {
             protocol = 'shadowsocks';
-            userData = atob(userData).split(':');
+            userData = Outbound.ssUserInfo(userData);
+            if (!userData) return null;
         }
         var settings;
         switch (protocol) {
@@ -2150,7 +2205,7 @@ class Outbound extends CommonClass {
                 settings = new Outbound.VLESSSettings(address, port, userData, url.searchParams.get('flow') ?? '', url.searchParams.get('encryption') ?? 'none');
                 break;
             case Protocols.Trojan:
-                settings = new Outbound.TrojanSettings(address, port, userData);
+                settings = new Outbound.TrojanSettings(address, port, Outbound.decodeLinkPart(userData));
                 break;
             case Protocols.Shadowsocks:
                 let method = userData.splice(0, 1)[0];
@@ -2166,7 +2221,7 @@ class Outbound extends CommonClass {
     }
 
     static fromHysteriaLink(link) {
-        const regex = /^hysteria2?:\/\/([^@]+)@([^:?#]+):(\d+)([^#]*)(#.*)?$/;
+        const regex = /^(?:hysteria2|hy2):\/\/([^@]+)@([^:?#]+):(\d+)([^#]*)(#.*)?$/;
         const match = link.match(regex);
         
         if (!match) return null;
