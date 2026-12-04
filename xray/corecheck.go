@@ -27,6 +27,8 @@ func CheckInboundForCore(inbound *InboundConfig) error {
 	if err != nil {
 		return err
 	}
+	// sniffing exclusions and the like name geoip and geosite entries
+	ensureGeodataAssetPath()
 	detour := new(conf.InboundDetourConfig)
 	if err := json.Unmarshal(raw, detour); err != nil {
 		return coreError(err)

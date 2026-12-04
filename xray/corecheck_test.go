@@ -155,3 +155,13 @@ func TestCoreCheckOutbounds(t *testing.T) {
 		})
 	}
 }
+
+// Geodata entries are read from the bin folder, as the core reads them.
+func TestCoreCheckInboundGeodata(t *testing.T) {
+	t.Setenv("XUI_BIN_FOLDER", "../bin")
+	inbound := inboundFor(t, `{"listen":"0.0.0.0","port":443,"protocol":"vless","tag":"in","settings":{"clients":[{"id":"`+testUUID+`"}],"decryption":"none"},
+		"sniffing":{"enabled":true,"destOverride":["tls"],"ipsExcluded":["geoip:private"]}}`)
+	if err := CheckInboundForCore(inbound); err != nil {
+		t.Fatalf("refused geodata the bin folder holds: %v", err)
+	}
+}
