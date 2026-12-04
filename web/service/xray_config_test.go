@@ -208,3 +208,29 @@ func TestXrayUserPayload(t *testing.T) {
 		t.Errorf("shadowsocks payload = %v", ss)
 	}
 }
+
+// The core reads "env" and "version" too, and the settings template lost
+// them on every save.
+func TestTemplateKeepsEnvAndVersion(t *testing.T) {
+	newSettingService(t)
+	settings := &XraySettingService{}
+	template, _ := settings.GetXrayConfigTemplate()
+	var parsed map[string]json.RawMessage
+	json.Unmarshal([]byte(template), &parsed)
+	parsed["env"] = json.RawMessage(`{"XRAY_BUF_SPLICE":"enable"}`)
+	parsed["version"] = json.RawMessage(`{"min":"26.0.0"}`)
+	raw, _ := json.Marshal(parsed)
+	if err := settings.SaveXraySetting(string(raw)); err != nil {
+		t.Fatalf("SaveXraySetting: %v", err)
+	}
+	config, err := (&XrayService{}).GetXrayConfig()
+	if err != nil {
+		t.Fatalf("GetXrayConfig: %v", err)
+	}
+	out, _ := json.Marshal(config)
+	for _, want := range []string{`"env":{"XRAY_BUF_SPLICE":"enable"}`, `"version":{"min":"26.0.0"}`} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("config lost %s:\n%s", want, out)
+		}
+	}
+}

@@ -45,6 +45,9 @@ type Config struct {
 	BurstObservatory json_util.RawMessage `json:"burstObservatory"`
 	Metrics          json_util.RawMessage `json:"metrics,omitempty"`
 	GeoData          json_util.RawMessage `json:"geodata,omitempty"`
+	// read by the core as well, and lost on every save without a field
+	Env     json_util.RawMessage `json:"env,omitempty"`
+	Version json_util.RawMessage `json:"version,omitempty"`
 }
 
 func (c *Config) Equals(other *Config) bool {
@@ -98,6 +101,9 @@ func (c *Config) Equals(other *Config) bool {
 		return false
 	}
 	if !bytes.Equal(c.GeoData, other.GeoData) {
+		return false
+	}
+	if !bytes.Equal(c.Env, other.Env) || !bytes.Equal(c.Version, other.Version) {
 		return false
 	}
 	return true
