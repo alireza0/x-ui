@@ -841,36 +841,30 @@
             updateObservatorySelectors(){
                 newTemplateSettings = this.templateSettings;
                 const leastPings = this.balancersData.filter((b) => b.strategy == 'leastPing');
-                const leastLoads = this.balancersData.filter((b) =>
+                const others = this.balancersData.filter((b) =>
                     b.strategy === 'leastLoad' ||
                     b.strategy === 'roundRobin' ||
                     b.strategy === 'random'
                 );
-                if (leastPings.length>0){
-                    if (!newTemplateSettings.observatory)
-                        newTemplateSettings.observatory = this.defaultObservatory;
-                    newTemplateSettings.observatory.subjectSelector = [];
-                    leastPings.forEach((b) => {
-                        b.selector.forEach((s) => {
-                            if (!newTemplateSettings.observatory.subjectSelector.includes(s))
-                                newTemplateSettings.observatory.subjectSelector.push(s);
-                        });
-                    });
-                } else {
-                    delete newTemplateSettings.observatory
-                }
-                if (leastLoads.length>0){
+                const selectorsOf = (balancers) => [...new Set(balancers.flatMap((b) => b.selector))];
+                const copy = (value) => JSON.parse(JSON.stringify(value));
+                // The core gives every balancer the first observatory it builds, the
+                // plain one, so with both the burst one's subjects went unseen. The
+                // burst observatory serves leastPing as well and is used alone as
+                // soon as any other strategy needs one.
+                if (others.length > 0) {
+                    delete newTemplateSettings.observatory;
                     if (!newTemplateSettings.burstObservatory)
-                        newTemplateSettings.burstObservatory = this.defaultBurstObservatory;
-                    newTemplateSettings.burstObservatory.subjectSelector = [];
-                    leastLoads.forEach((b) => {
-                        b.selector.forEach((s) => {
-                            if (!newTemplateSettings.burstObservatory.subjectSelector.includes(s))
-                                newTemplateSettings.burstObservatory.subjectSelector.push(s);
-                        });
-                    });
+                        newTemplateSettings.burstObservatory = copy(this.defaultBurstObservatory);
+                    newTemplateSettings.burstObservatory.subjectSelector = selectorsOf([...leastPings, ...others]);
+                } else if (leastPings.length > 0) {
+                    delete newTemplateSettings.burstObservatory;
+                    if (!newTemplateSettings.observatory)
+                        newTemplateSettings.observatory = copy(this.defaultObservatory);
+                    newTemplateSettings.observatory.subjectSelector = selectorsOf(leastPings);
                 } else {
-                    delete newTemplateSettings.burstObservatory
+                    delete newTemplateSettings.observatory;
+                    delete newTemplateSettings.burstObservatory;
                 }
                 this.templateSettings = newTemplateSettings;
                 this.changeObsCode();
