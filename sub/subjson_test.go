@@ -65,3 +65,24 @@ func TestJsonSubXDriveOutboundBuilds(t *testing.T) {
 		t.Fatalf("core rejects the outbound: %v\n%s", err, raw)
 	}
 }
+
+// An inbound saved before VLESS Encryption has no "encryption", and the core
+// refuses a VLESS outbound without one.
+func TestJsonSubVLESSEncryptionDefaultsToNone(t *testing.T) {
+	service := NewSubJsonService("", "", testService())
+	inbound := inboundFor(model.VLESS,
+		`{"clients":[{"id":"11111111-2222-3333-4444-555555555555","email":"e"}],"decryption":"none"}`,
+		`{"network":"tcp","security":"none"}`)
+	inbound.Listen = "10.0.0.1"
+	client := model.Client{ID: "11111111-2222-3333-4444-555555555555", Email: "e"}
+
+	raw := service.genOutbound(inbound, service.streamData(inbound.StreamSettings), client)
+
+	var detour conf.OutboundDetourConfig
+	if err := json.Unmarshal(raw, &detour); err != nil {
+		t.Fatalf("core cannot read the outbound: %v", err)
+	}
+	if _, err := detour.Build(); err != nil {
+		t.Fatalf("core refuses the outbound: %v\n%s", err, raw)
+	}
+}

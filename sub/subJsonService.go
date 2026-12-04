@@ -326,7 +326,13 @@ func (s *SubJsonService) genOutbound(inbound *model.Inbound, streamSettings map[
 	case model.VLESS:
 		settings["id"] = client.ID
 		settings["flow"] = client.Flow
-		settings["encryption"] = inboundSettings["encryption"]
+		// the core refuses a VLESS outbound without encryption; inbounds saved
+		// before VLESS Encryption have none
+		encryption, _ := inboundSettings["encryption"].(string)
+		if encryption == "" {
+			encryption = "none"
+		}
+		settings["encryption"] = encryption
 	case model.VMess:
 		settings["id"] = client.ID
 		settings["alterId"] = 0

@@ -19,6 +19,7 @@ const (
 	VersionInsecure  = 13
 	VersionXHTTP     = 14
 	VersionUplink    = 15
+	VersionVLESSEnc  = 16
 )
 
 type migration struct {
@@ -41,6 +42,7 @@ var registry = []migration{
 	{VersionInsecure, migrateV013AllowInsecure},
 	{VersionXHTTP, migrateV014XHTTPSession},
 	{VersionUplink, migrateV015XHTTPUplink},
+	{VersionVLESSEnc, migrateV016VLESSEncryption},
 }
 
 func Run(db *gorm.DB) error {
