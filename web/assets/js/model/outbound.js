@@ -668,8 +668,14 @@ class TlsStreamSettings extends CommonClass {
         masterKeyLog = '',
         echSockopt = undefined,
         useSystemCA = false,
+        minVersion = '',
+        maxVersion = '',
+        cipherSuites = '',
     ) {
         super();
+        this.minVersion = minVersion;
+        this.maxVersion = maxVersion;
+        this.cipherSuites = cipherSuites;
         this.serverName = serverName;
         this.alpn = alpn;
         this.fingerprint = fingerprint;
@@ -704,6 +710,9 @@ class TlsStreamSettings extends CommonClass {
             json.masterKeyLog,
             ObjectUtil.isEmpty(json.echSockopt) ? undefined : SockoptStreamSettings.fromJson(json.echSockopt),
             json.useSystemCA,
+            json.minVersion,
+            json.maxVersion,
+            json.cipherSuites,
         );
     }
 
@@ -735,9 +744,22 @@ class TlsStreamSettings extends CommonClass {
             masterKeyLog: CommonClass.shrinkObject(this.masterKeyLog),
             echSockopt: this.echSockopt ? this.echSockopt.toJson() : undefined,
             useSystemCA: this.useSystemCA || undefined,
+            minVersion: CommonClass.shrinkObject(this.minVersion),
+            maxVersion: CommonClass.shrinkObject(this.maxVersion),
+            cipherSuites: CommonClass.shrinkObject(this.cipherSuites),
         };
     }
 }
+
+TlsStreamSettings.Versions = ['1.0', '1.1', '1.2', '1.3'];
+// TLS 1.2 suites only: Go picks the TLS 1.3 ones itself
+TlsStreamSettings.CipherSuites = [
+    'TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256', 'TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384',
+    'TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256', 'TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384',
+    'TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256', 'TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256',
+    'TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA', 'TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA',
+    'TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA', 'TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA',
+];
 
 class RealityStreamSettings extends CommonClass {
     constructor(
@@ -746,9 +768,11 @@ class RealityStreamSettings extends CommonClass {
         serverName = '',
         shortId = '',
         spiderX = '',
-        mldsa65Verify = ''
+        mldsa65Verify = '',
+        masterKeyLog = '',
     ) {
         super();
+        this.masterKeyLog = masterKeyLog;
         this.publicKey = publicKey;
         this.fingerprint = fingerprint;
         this.serverName = serverName;
@@ -764,6 +788,7 @@ class RealityStreamSettings extends CommonClass {
             json.shortId,
             json.spiderX,
             json.mldsa65Verify,
+            json.masterKeyLog,
         );
     }
     static fromLinkParams(params) {
@@ -784,6 +809,7 @@ class RealityStreamSettings extends CommonClass {
             shortId: this.shortId,
             spiderX: CommonClass.shrinkObject(this.spiderX),
             mldsa65Verify: CommonClass.shrinkObject(this.mldsa65Verify),
+            masterKeyLog: CommonClass.shrinkObject(this.masterKeyLog),
         };
     }
 };

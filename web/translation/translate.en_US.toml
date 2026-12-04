@@ -373,6 +373,9 @@
 "curvePreferences" = "Curve Preferences"
 "masterKeyLog" = "Master Key Log"
 "echSockopt" = "ECH Sockopt"
+"usage" = "Usage"
+"oneTimeLoading" = "One-Time Loading"
+"buildChain" = "Build Chain"
 
 [pages.inbounds.stream.reality]
 "show" = "Show"
@@ -388,6 +391,9 @@
 "afterBytes" = "After Bytes"
 "bytesPerSec" = "Bytes Per Sec"
 "burstBytesPerSec" = "Burst Bytes Per Sec"
+"minClientVer" = "Min Client Version"
+"maxClientVer" = "Max Client Version"
+"maxTimeDiff" = "Max Time Difference (ms)"
 
 [pages.inbounds.stream.sockopt]
 "sockopt" = "Sockopt"

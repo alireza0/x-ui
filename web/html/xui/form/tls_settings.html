@@ -108,6 +108,17 @@
             <a-form-item label='{{ i18n "pages.inbounds.stream.tls.ocspStapling" }}'>
                 <a-input-number v-model.number="cert.ocspStapling" :min="0"></a-input-number>
             </a-form-item>
+            <a-form-item label='{{ i18n "pages.inbounds.stream.tls.usage" }}'>
+                <a-select v-model="cert.usage" :dropdown-class-name="themeSwitcher.currentTheme">
+                    <a-select-option v-for="key in USAGE_OPTION" :value="key">[[ key ]]</a-select-option>
+                </a-select>
+            </a-form-item>
+            <a-form-item label='{{ i18n "pages.inbounds.stream.tls.oneTimeLoading" }}'>
+                <a-switch v-model="cert.oneTimeLoading"></a-switch>
+            </a-form-item>
+            <a-form-item label='{{ i18n "pages.inbounds.stream.tls.buildChain" }}' v-if="cert.usage === 'issue'">
+                <a-switch v-model="cert.buildChain"></a-switch>
+            </a-form-item>
         </template>
         <template v-if="inbound.stream.tls.certs.filter(c => c.certFile?.length>0 || c.cert?.length>0).length>0">
             <a-divider :style="{ margin: '0' }"></a-divider>

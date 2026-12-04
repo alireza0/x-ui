@@ -1211,9 +1211,11 @@ class RealityStreamSettings extends XrayCommonClass {
         mldsa65Seed = '',
         settings = new RealityStreamSettings.Settings(),
         limitFallbackUpload = new RealityStreamSettings.LimitFallback(),
-        limitFallbackDownload = new RealityStreamSettings.LimitFallback()
+        limitFallbackDownload = new RealityStreamSettings.LimitFallback(),
+        masterKeyLog = '',
     ) {
         super();
+        this.masterKeyLog = masterKeyLog;
         this.show = show;
         this.xver = xver;
         if (dest === undefined && serverNames === undefined) {
@@ -1259,6 +1261,7 @@ class RealityStreamSettings extends XrayCommonClass {
             settings,
             RealityStreamSettings.LimitFallback.fromJson(json.limitFallbackUpload),
             RealityStreamSettings.LimitFallback.fromJson(json.limitFallbackDownload),
+            json.masterKeyLog,
         );
     }
 
@@ -1274,6 +1277,7 @@ class RealityStreamSettings extends XrayCommonClass {
             maxTimeDiff: XrayCommonClass.shrinkObject(this.maxTimediff),
             shortIds: this.shortIds.split(",").map(id => id.trim()),
             mldsa65Seed: XrayCommonClass.shrinkObject(this.mldsa65Seed),
+            masterKeyLog: XrayCommonClass.shrinkObject(this.masterKeyLog),
             settings: this.settings,
             limitFallbackUpload: this.limitFallbackUpload && !this.limitFallbackUpload.isEmpty() ? this.limitFallbackUpload.toJson() : undefined,
             limitFallbackDownload: this.limitFallbackDownload && !this.limitFallbackDownload.isEmpty() ? this.limitFallbackDownload.toJson() : undefined,

@@ -373,6 +373,9 @@
 "curvePreferences" = "曲线偏好"
 "masterKeyLog" = "主密钥日志"
 "echSockopt" = "ECH Sockopt"
+"usage" = "用途"
+"oneTimeLoading" = "一次性加载"
+"buildChain" = "构建证书链"
 
 [pages.inbounds.stream.reality]
 "show" = "显示"
@@ -388,6 +391,9 @@
 "afterBytes" = "起始字节"
 "bytesPerSec" = "每秒字节"
 "burstBytesPerSec" = "突发每秒字节"
+"minClientVer" = "最低客户端版本"
+"maxClientVer" = "最高客户端版本"
+"maxTimeDiff" = "最大时间差（毫秒）"
 
 [pages.inbounds.stream.sockopt]
 "sockopt" = "Sockopt"

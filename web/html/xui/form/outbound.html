@@ -1280,6 +1280,24 @@
                     <a-select-option v-for="alpn in ALPN_OPTION" :value="alpn">[[ alpn ]]</a-select-option>
                 </a-select>
             </a-form-item>
+            <a-form-item label='{{ i18n "pages.inbounds.stream.tls.minMaxVersion" }}'>
+                <a-input-group compact>
+                    <a-select v-model="outbound.stream.tls.minVersion" style="width:100px;" :dropdown-class-name="themeSwitcher.currentTheme">
+                        <a-select-option value="">auto</a-select-option>
+                        <a-select-option v-for="v in TlsStreamSettings.Versions" :value="v">[[ v ]]</a-select-option>
+                    </a-select>
+                    <a-select v-model="outbound.stream.tls.maxVersion" style="width:100px;" :dropdown-class-name="themeSwitcher.currentTheme">
+                        <a-select-option value="">auto</a-select-option>
+                        <a-select-option v-for="v in TlsStreamSettings.Versions" :value="v">[[ v ]]</a-select-option>
+                    </a-select>
+                </a-input-group>
+            </a-form-item>
+            <a-form-item label='{{ i18n "pages.inbounds.stream.tls.cipherSuites" }}'>
+                <a-select v-model="outbound.stream.tls.cipherSuites" :dropdown-class-name="themeSwitcher.currentTheme">
+                    <a-select-option value="">auto</a-select-option>
+                    <a-select-option v-for="suite in TlsStreamSettings.CipherSuites" :value="suite">[[ suite ]]</a-select-option>
+                </a-select>
+            </a-form-item>
             <a-form-item label='{{ i18n "pages.outbounds.echConfigList" }}'>
                 <a-input v-model.trim="outbound.stream.tls.echConfigList"></a-input>
             </a-form-item>
@@ -1347,6 +1365,9 @@
                 </a-form-item>
                 <a-form-item label='{{ i18n "pages.inbounds.stream.reality.mldsa65Verify" }}'>
                     <a-input v-model.trim="outbound.stream.reality.mldsa65Verify"></a-input>
+                </a-form-item>
+                <a-form-item label='{{ i18n "pages.inbounds.stream.tls.masterKeyLog" }}'>
+                    <a-input v-model.trim="outbound.stream.reality.masterKeyLog"></a-input>
                 </a-form-item>
         </template>
 </template>

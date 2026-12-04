@@ -373,6 +373,9 @@
 "curvePreferences" = "Ưu tiên đường cong"
 "masterKeyLog" = "Nhật ký Master Key"
 "echSockopt" = "ECH Sockopt"
+"usage" = "Mục đích"
+"oneTimeLoading" = "Tải một lần"
+"buildChain" = "Xây dựng chuỗi"
 
 [pages.inbounds.stream.reality]
 "show" = "Hiển thị"
@@ -388,6 +391,9 @@
 "afterBytes" = "Sau số byte"
 "bytesPerSec" = "Byte mỗi giây"
 "burstBytesPerSec" = "Byte bùng phát mỗi giây"
+"minClientVer" = "Phiên bản client tối thiểu"
+"maxClientVer" = "Phiên bản client tối đa"
+"maxTimeDiff" = "Chênh lệch thời gian tối đa (ms)"
 
 [pages.inbounds.stream.sockopt]
 "sockopt" = "Sockopt"

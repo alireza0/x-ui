@@ -373,6 +373,9 @@
 "curvePreferences" = "ترجیح منحنی‌ها"
 "masterKeyLog" = "لاگ کلید اصلی (Master Key)"
 "echSockopt" = "Sockopt مربوط به ECH"
+"usage" = "کاربرد"
+"oneTimeLoading" = "بارگذاری یک‌باره"
+"buildChain" = "ساخت زنجیره"
 
 [pages.inbounds.stream.reality]
 "show" = "نمایش"
@@ -388,6 +391,9 @@
 "afterBytes" = "پس از (بایت)"
 "bytesPerSec" = "بایت بر ثانیه"
 "burstBytesPerSec" = "بایت انفجاری بر ثانیه"
+"minClientVer" = "حداقل نسخه کلاینت"
+"maxClientVer" = "حداکثر نسخه کلاینت"
+"maxTimeDiff" = "حداکثر اختلاف زمان (میلی‌ثانیه)"
 
 [pages.inbounds.stream.sockopt]
 "sockopt" = "Sockopt"

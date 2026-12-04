@@ -373,6 +373,9 @@
 "curvePreferences" = "Предпочтения кривых"
 "masterKeyLog" = "Лог мастер-ключа"
 "echSockopt" = "ECH Sockopt"
+"usage" = "Назначение"
+"oneTimeLoading" = "Однократная загрузка"
+"buildChain" = "Строить цепочку"
 
 [pages.inbounds.stream.reality]
 "show" = "Показать"
@@ -388,6 +391,9 @@
 "afterBytes" = "После байт"
 "bytesPerSec" = "Байт в секунду"
 "burstBytesPerSec" = "Пиковых байт в секунду"
+"minClientVer" = "Мин. версия клиента"
+"maxClientVer" = "Макс. версия клиента"
+"maxTimeDiff" = "Макс. разница времени (мс)"
 
 [pages.inbounds.stream.sockopt]
 "sockopt" = "Sockopt"
