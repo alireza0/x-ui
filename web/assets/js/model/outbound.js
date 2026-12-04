@@ -573,8 +573,18 @@ class xHTTPStreamSettings extends CommonClass {
             path: CommonClass.shrinkObject(this.path),
             host: CommonClass.shrinkObject(this.host),
             mode: this.mode,
-            extra: this.extra ? this.extra.toJson() : undefined,
+            extra: this.extra ? this.extraJson() : undefined,
         };
+    }
+
+    // Xray-core refuses a header or cookie uplinkDataPlacement outside
+    // packet-up mode, so a value left over from that mode is not written.
+    extraJson() {
+        const extra = this.extra.toJson();
+        if (this.mode !== 'packet-up' && ['header', 'cookie'].includes(extra.uplinkDataPlacement)) {
+            delete extra.uplinkDataPlacement;
+        }
+        return extra;
     }
 }
 

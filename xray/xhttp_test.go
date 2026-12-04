@@ -25,3 +25,28 @@ func TestDropLegacyXHTTPSessionKeys(t *testing.T) {
 		t.Fatal("reported a change without xhttpSettings")
 	}
 }
+
+func TestFixUplinkDataPlacement(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`{"xhttpSettings":{"mode":"packet-up","extra":{"uplinkDataPlacement":"query","uplinkDataKey":"d"}}}`,
+			`{"xhttpSettings":{"mode":"packet-up","extra":{"uplinkDataKey":"d"}}}`},
+		{`{"xhttpSettings":{"mode":"auto","extra":{"uplinkDataPlacement":"header"}}}`,
+			`{"xhttpSettings":{"mode":"auto","extra":{}}}`},
+		{`{"xhttpSettings":{"mode":"auto","extra":{"mode":"packet-up","uplinkDataPlacement":"cookie"}}}`, ""},
+		{`{"xhttpSettings":{"mode":"packet-up","extra":{"uplinkDataPlacement":"header"}}}`, ""},
+		{`{"xhttpSettings":{"mode":"stream-one","extra":{"uplinkDataPlacement":"body"}}}`, ""},
+		{`{"network":"tcp"}`, ""},
+	} {
+		stream := streamFrom(t, c.in)
+		changed := FixUplinkDataPlacement(stream)
+		if c.want == "" {
+			if changed {
+				t.Errorf("%s: changed a placement the core accepts: %v", c.in, stream)
+			}
+			continue
+		}
+		if !changed || !reflect.DeepEqual(stream, streamFrom(t, c.want)) {
+			t.Errorf("%s: got %v (changed %v), want %s", c.in, stream, changed, c.want)
+		}
+	}
+}

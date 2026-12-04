@@ -137,10 +137,11 @@
             v-if="inbound.stream.xhttp.mode === 'packet-up'">
             <a-select v-model="inbound.stream.xhttp.extra.uplinkDataPlacement"
                 :dropdown-class-name="themeSwitcher.currentTheme">
-                <a-select-option value>Default (body)</a-select-option>
+                <a-select-option value>Default (auto)</a-select-option>
+                <a-select-option value="auto">auto</a-select-option>
                 <a-select-option value="body">body</a-select-option>
                 <a-select-option value="header">header</a-select-option>
-                <a-select-option value="query">query</a-select-option>
+                <a-select-option value="cookie">cookie</a-select-option>
             </a-select>
         </a-form-item>
         <a-form-item label='{{ i18n "pages.inbounds.stream.xhttp.uplinkDataKey" }}'

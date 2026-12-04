@@ -39,3 +39,37 @@ func mapOf(value any) map[string]any {
 	m, _ := value.(map[string]any)
 	return m
 }
+
+// FixUplinkDataPlacement removes an XHTTP "uplinkDataPlacement" Xray-core
+// refuses, which keeps all of Xray from starting: "query", which the inbound
+// form offered up to v1.15.0, and "header" or "cookie" outside packet-up mode.
+// The core then uses its default, "auto". It reports whether anything changed.
+func FixUplinkDataPlacement(stream map[string]any) bool {
+	xhttp, _ := stream["xhttpSettings"].(map[string]any)
+	if xhttp == nil {
+		return false
+	}
+	extra := mapOf(xhttp["extra"])
+	mode, _ := xhttp["mode"].(string)
+	if extraMode, ok := extra["mode"].(string); ok && extraMode != "" {
+		mode = extraMode
+	}
+	changed := false
+	for _, settings := range []map[string]any{xhttp, extra} {
+		if settings == nil {
+			continue
+		}
+		switch settings["uplinkDataPlacement"] {
+		case "query":
+		case "header", "cookie":
+			if mode == "packet-up" {
+				continue
+			}
+		default:
+			continue
+		}
+		delete(settings, "uplinkDataPlacement")
+		changed = true
+	}
+	return changed
+}
