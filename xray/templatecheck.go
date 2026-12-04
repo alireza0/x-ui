@@ -6,6 +6,8 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/alireza0/x-ui/config"
 	"github.com/alireza0/x-ui/util/common"
@@ -13,6 +15,8 @@ import (
 	"github.com/xtls/xray-core/app/dns"
 	"github.com/xtls/xray-core/common/lua"
 	"github.com/xtls/xray-core/infra/conf"
+
+	"github.com/robfig/cron/v3"
 )
 
 // CheckTemplateForCore builds the Xray settings template with Xray-core's
@@ -45,6 +49,11 @@ func CheckTemplateForCore(template []byte) error {
 			}
 		}
 		if err := checkDNSQueryStrategies(built); err != nil {
+			return err
+		}
+	}
+	if parsed.Geodata != nil {
+		if err := checkGeodata(parsed.Geodata); err != nil {
 			return err
 		}
 	}
@@ -132,6 +141,31 @@ func checkFakeDNSPool(ipPool string, size int64) error {
 	ones, bits := ipRange.Mask.Size()
 	if math.Log2(float64(size)) >= float64(bits-ones) {
 		return common.NewError(`"poolSize" is larger than the range holds`)
+	}
+	return nil
+}
+
+// checkGeodata applies the limits the core checks on scheduled geodata
+// updates when it starts: at most 100 assets, each a .dat file, and a
+// schedule no shorter than a minute.
+func checkGeodata(geodata *conf.GeodataConfig) error {
+	if geodata.Cron == nil || *geodata.Cron == "" {
+		return nil
+	}
+	if len(geodata.Assets) > 100 {
+		return common.NewError("geodata supports at most 100 assets")
+	}
+	for _, asset := range geodata.Assets {
+		if !strings.EqualFold(filepath.Ext(asset.File), ".dat") {
+			return common.NewErrorf("geodata asset %q: the file has to end in .dat", asset.File)
+		}
+	}
+	schedule, err := cron.ParseStandard(*geodata.Cron)
+	if err != nil {
+		return coreError(err)
+	}
+	if interval, ok := schedule.(cron.ConstantDelaySchedule); ok && interval.Delay < time.Minute {
+		return common.NewError("geodata updates have to be at least a minute apart")
 	}
 	return nil
 }
