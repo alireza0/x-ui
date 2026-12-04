@@ -2,7 +2,12 @@ package xray
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/xtls/xray-core/common/geodata"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
@@ -166,7 +171,18 @@ func TestCoreCheckOutbounds(t *testing.T) {
 
 // Geodata entries are read from the bin folder, as the core reads them.
 func TestCoreCheckInboundGeodata(t *testing.T) {
-	t.Setenv("XUI_BIN_FOLDER", "../bin")
+	bin := t.TempDir()
+	geoip, err := proto.Marshal(&geodata.GeoIPList{Entry: []*geodata.GeoIP{{
+		Code: "PRIVATE",
+		Cidr: []*geodata.CIDR{{Ip: []byte{10, 0, 0, 0}, Prefix: 8}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "geoip.dat"), geoip, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XUI_BIN_FOLDER", bin)
 	inbound := inboundFor(t, `{"listen":"0.0.0.0","port":443,"protocol":"vless","tag":"in","settings":{"clients":[{"id":"`+testUUID+`"}],"decryption":"none"},
 		"sniffing":{"enabled":true,"destOverride":["tls"],"ipsExcluded":["geoip:private"]}}`)
 	if err := CheckInboundForCore(inbound); err != nil {
