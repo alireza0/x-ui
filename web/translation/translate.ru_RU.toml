@@ -355,6 +355,8 @@
 "downloadSettingsDesc" = "Разделение восходящего/нисходящего потока XHTTP. При включении JSON ниже передаётся клиентам через \"extra.downloadSettings\". Должно быть полным объектом streamSettings (address, port, network, security, tlsSettings/realitySettings, xhttpSettings, sockopt). Внутренний xhttpSettings.path должен совпадать с путём загрузки."
 "downloadJSON" = "JSON загрузки"
 "hostHeaderForbidden" = "Заголовок \"Host\" здесь не разрешён; используйте поле Host выше."
+"sessionIDTable" = "Алфавит Session ID"
+"sessionIDLength" = "Длина Session ID"
 
 [pages.inbounds.stream.tls]
 "sni" = "SNI"
@@ -411,6 +413,7 @@
 "dialerProxy" = "Dialer Proxy"
 "interfaceName" = "Имя интерфейса"
 "trustedXForwardedFor" = "Доверенный X-Forwarded-For"
+"tcpFastOpen" = "TCP Fast Open"
 
 [pages.inbounds.stream.sniffing]
 "metadataOnly" = "Только метаданные"
@@ -422,6 +425,11 @@
 "serviceName" = "Имя сервиса"
 "authority" = "Authority"
 "multiMode" = "Multi Mode"
+"userAgent" = "User Agent"
+"idleTimeout" = "Таймаут простоя (с)"
+"healthCheckTimeout" = "Таймаут проверки (с)"
+"permitWithoutStream" = "Keepalive без потоков"
+"initialWindowsSize" = "Начальный размер окна"
 
 [pages.inbounds.stream.kcp]
 "tti" = "TTI (мс)"
@@ -545,6 +553,9 @@
 "eagerWindowMs" = "Окно Eager (мс)"
 "holeTimeoutMs" = "Таймаут Hole (мс)"
 "sessionTtlSeconds" = "TTL сессии (с)"
+"serviceConnection" = "Подключение к сервису"
+"frontAddress" = "Адрес подключения"
+"frontPort" = "Порт подключения"
 
 [pages.inbounds.masque]
 "address" = "Адреса туннеля"

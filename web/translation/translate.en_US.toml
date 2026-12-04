@@ -355,6 +355,8 @@
 "downloadSettingsDesc" = "XHTTP upstream/downstream separation. When enabled, the JSON below is shared with clients via \"extra.downloadSettings\". Must be a full streamSettings object (address, port, network, security, tlsSettings/realitySettings, xhttpSettings, sockopt). The inner xhttpSettings.path MUST match the upload path."
 "downloadJSON" = "Download JSON"
 "hostHeaderForbidden" = "\"Host\" header is not allowed here; use the Host field above."
+"sessionIDTable" = "Session ID Table"
+"sessionIDLength" = "Session ID Length"
 
 [pages.inbounds.stream.tls]
 "sni" = "SNI"
@@ -411,6 +413,7 @@
 "dialerProxy" = "Dialer Proxy"
 "interfaceName" = "Interface Name"
 "trustedXForwardedFor" = "Trusted X-Forwarded-For"
+"tcpFastOpen" = "TCP Fast Open"
 
 [pages.inbounds.stream.sniffing]
 "metadataOnly" = "Metadata Only"
@@ -422,6 +425,11 @@
 "serviceName" = "Service Name"
 "authority" = "Authority"
 "multiMode" = "Multi Mode"
+"userAgent" = "User Agent"
+"idleTimeout" = "Idle Timeout (s)"
+"healthCheckTimeout" = "Health Check Timeout (s)"
+"permitWithoutStream" = "Keepalive Without Streams"
+"initialWindowsSize" = "Initial Window Size"
 
 [pages.inbounds.stream.kcp]
 "tti" = "TTI (ms)"
@@ -545,6 +553,9 @@
 "eagerWindowMs" = "Eager Window (ms)"
 "holeTimeoutMs" = "Hole Timeout (ms)"
 "sessionTtlSeconds" = "Session TTL (s)"
+"serviceConnection" = "Connection to the service"
+"frontAddress" = "Dial address"
+"frontPort" = "Dial port"
 
 [pages.inbounds.masque]
 "address" = "Tunnel Addresses"

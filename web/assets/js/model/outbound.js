@@ -261,17 +261,36 @@ class KcpStreamSettings extends CommonClass {
     }
 }
 
+// Request headers as the WebSocket and HTTPUpgrade transports take them, a
+// name to one value, edited as a list.
+const RequestHeaders = {
+    fromJson: (headers) => Object.entries(headers || {}).map(([name, value]) => ({ name, value: String(value) })),
+    toJson: (headers) => {
+        const out = Object.fromEntries((headers || []).filter(h => h.name && h.value).map(h => [h.name, h.value]));
+        return Object.keys(out).length > 0 ? out : undefined;
+    },
+};
+
 class WsStreamSettings extends CommonClass {
     constructor(
         path = '/', 
         host = '',
         heartbeatPeriod = 0,
-
+        headers = [],
     ) {
         super();
         this.path = path;
         this.host = host;
         this.heartbeatPeriod = heartbeatPeriod;
+        this.headers = headers;
+    }
+
+    addHeader(name = '', value = '') {
+        this.headers.push({ name, value });
+    }
+
+    removeHeader(index) {
+        this.headers.splice(index, 1);
     }
 
     static fromJson(json = {}) {
@@ -279,6 +298,7 @@ class WsStreamSettings extends CommonClass {
             json.path,
             json.host,
             json.heartbeatPeriod,
+            RequestHeaders.fromJson(json.headers),
         );
     }
 
@@ -286,7 +306,8 @@ class WsStreamSettings extends CommonClass {
         return {
             path: CommonClass.shrinkObject(this.path),
             host: CommonClass.shrinkObject(this.host),
-            heartbeatPeriod: CommonClass.shrinkObject(this.heartbeatPeriod)
+            heartbeatPeriod: CommonClass.shrinkObject(this.heartbeatPeriod),
+            headers: RequestHeaders.toJson(this.headers),
         };
     }
 }
@@ -295,38 +316,66 @@ class GrpcStreamSettings extends CommonClass {
     constructor(
         serviceName = "",
         authority = "",
-        multiMode = false
+        multiMode = false,
+        userAgent = "",
+        idleTimeout = 0,
+        healthCheckTimeout = 0,
+        permitWithoutStream = false,
+        initialWindowsSize = 0,
     ) {
         super();
         this.serviceName = serviceName;
         this.authority = authority;
         this.multiMode = multiMode;
+        this.userAgent = userAgent;
+        this.idleTimeout = idleTimeout;
+        this.healthCheckTimeout = healthCheckTimeout;
+        this.permitWithoutStream = permitWithoutStream;
+        this.initialWindowsSize = initialWindowsSize;
     }
 
+    // the core's keys for the client's keepalive are in snake case
     static fromJson(json = {}) {
-        return new GrpcStreamSettings(json.serviceName, json.authority, json.multiMode);
+        return new GrpcStreamSettings(json.serviceName, json.authority, json.multiMode,
+            json.user_agent, json.idle_timeout, json.health_check_timeout,
+            json.permit_without_stream, json.initial_windows_size);
     }
 
     toJson() {
         return {
             serviceName: CommonClass.shrinkObject(this.serviceName),
             authority: CommonClass.shrinkObject(this.authority),
-            multiMode: this.multiMode ? true : undefined
+            multiMode: this.multiMode ? true : undefined,
+            user_agent: CommonClass.shrinkObject(this.userAgent),
+            idle_timeout: this.idleTimeout || undefined,
+            health_check_timeout: this.healthCheckTimeout || undefined,
+            permit_without_stream: this.permitWithoutStream ? true : undefined,
+            initial_windows_size: this.initialWindowsSize || undefined,
         }
     }
 }
 
 class HttpUpgradeStreamSettings extends CommonClass {
-    constructor(path = '/', host = '') {
+    constructor(path = '/', host = '', headers = []) {
         super();
         this.path = path;
         this.host = host;
+        this.headers = headers;
+    }
+
+    addHeader(name = '', value = '') {
+        this.headers.push({ name, value });
+    }
+
+    removeHeader(index) {
+        this.headers.splice(index, 1);
     }
 
     static fromJson(json = {}) {
         return new HttpUpgradeStreamSettings(
             json.path,
             json.host,
+            RequestHeaders.fromJson(json.headers),
         );
     }
 
@@ -334,6 +383,7 @@ class HttpUpgradeStreamSettings extends CommonClass {
         return {
             path: CommonClass.shrinkObject(this.path),
             host: CommonClass.shrinkObject(this.host),
+            headers: RequestHeaders.toJson(this.headers),
         };
     }
 }
@@ -354,6 +404,13 @@ class Xmux {
     }
 }
 
+// A length as the core reads it: a number, or a "from-to" range as text.
+function xhttpLength(value) {
+    const text = String(value ?? '').trim();
+    if (text === '') return undefined;
+    return /^\d+$/.test(text) ? Number(text) : text;
+}
+
 class XhttpExtraSettings extends CommonClass {
     constructor({
         headers = [],
@@ -366,6 +423,8 @@ class XhttpExtraSettings extends CommonClass {
         uplinkHTTPMethod = '',
         sessionIDPlacement = '',
         sessionIDKey = '',
+        sessionIDTable = '',
+        sessionIDLength = '',
         seqPlacement = '',
         seqKey = '',
         uplinkDataPlacement = '',
@@ -388,6 +447,9 @@ class XhttpExtraSettings extends CommonClass {
         this.uplinkHTTPMethod = uplinkHTTPMethod;
         this.sessionIDPlacement = sessionIDPlacement;
         this.sessionIDKey = sessionIDKey;
+        this.sessionIDTable = sessionIDTable;
+        // edited as "from-to"; the core takes a number or such a range
+        this.sessionIDLength = sessionIDLength === undefined || sessionIDLength === null ? '' : String(sessionIDLength);
         this.seqPlacement = seqPlacement;
         this.seqKey = seqKey;
         this.uplinkDataPlacement = uplinkDataPlacement;
@@ -451,7 +513,7 @@ class XhttpExtraSettings extends CommonClass {
             'headers',
             'xPaddingBytes', 'xPaddingObfsMode', 'xPaddingKey', 'xPaddingHeader',
             'xPaddingPlacement', 'xPaddingMethod',
-            'uplinkHTTPMethod', 'sessionIDPlacement', 'sessionIDKey',
+            'uplinkHTTPMethod', 'sessionIDPlacement', 'sessionIDKey', 'sessionIDTable', 'sessionIDLength',
             'seqPlacement', 'seqKey',
             'uplinkDataPlacement', 'uplinkDataKey', 'uplinkChunkSize',
             'scMaxEachPostBytes', 'noGRPCHeader', 'scMinPostsIntervalMs',
@@ -478,6 +540,8 @@ class XhttpExtraSettings extends CommonClass {
             uplinkHTTPMethod: json.uplinkHTTPMethod,
             sessionIDPlacement: json.sessionIDPlacement,
             sessionIDKey: json.sessionIDKey,
+            sessionIDTable: json.sessionIDTable,
+            sessionIDLength: json.sessionIDLength,
             seqPlacement: json.seqPlacement,
             seqKey: json.seqKey,
             uplinkDataPlacement: json.uplinkDataPlacement,
@@ -517,6 +581,8 @@ class XhttpExtraSettings extends CommonClass {
             uplinkHTTPMethod: CommonClass.shrinkObject(this.uplinkHTTPMethod),
             sessionIDPlacement: CommonClass.shrinkObject(this.sessionIDPlacement),
             sessionIDKey: CommonClass.shrinkObject(this.sessionIDKey),
+            sessionIDTable: CommonClass.shrinkObject(this.sessionIDTable),
+            sessionIDLength: xhttpLength(this.sessionIDLength),
             seqPlacement: CommonClass.shrinkObject(this.seqPlacement),
             seqKey: CommonClass.shrinkObject(this.seqKey),
             uplinkDataPlacement: CommonClass.shrinkObject(this.uplinkDataPlacement),
@@ -765,8 +831,10 @@ class SockoptStreamSettings extends CommonClass {
         tcpWindowClamp = 0,
         interfaceName = "",
         customSockopt = [],
+        tcpFastOpen = false,
     ) {
         super();
+        this.tcpFastOpen = tcpFastOpen;
         this.dialerProxy = dialerProxy;
         this.tcpKeepAliveInterval = tcpKeepAliveInterval;
         this.tcpMptcp = tcpMptcp;
@@ -803,12 +871,14 @@ class SockoptStreamSettings extends CommonClass {
             json.tcpcongestion,
             json.tcpWindowClamp,
             json.interface,
-            json.customSockopt || []
+            json.customSockopt || [],
+            json.tcpFastOpen ?? false,
         );
     }
 
     toJson() {
         const result = {
+            tcpFastOpen: this.tcpFastOpen || undefined,
             dialerProxy: CommonClass.shrinkObject(this.dialerProxy),
             tcpKeepAliveInterval: CommonClass.shrinkObject(this.tcpKeepAliveInterval),
             tcpMptcp: this.tcpMptcp ? true : undefined,
@@ -1558,8 +1628,13 @@ class XDriveStreamSettings extends CommonClass {
         holeTimeoutMs = 0,
         template = '',
         xmux = undefined,
+        // an address and port to dial the storage service at instead
+        frontAddress = '',
+        frontPort = 0,
     } = {}) {
         super();
+        this.frontAddress = frontAddress;
+        this.frontPort = frontPort;
         this.service = service;
         this.remoteFolder = remoteFolder;
         this.secrets = secrets;
@@ -1796,7 +1871,8 @@ class StreamSettings extends CommonClass {
             FinalMaskStreamSettings.fromJson(json.finalmask),
             SockoptStreamSettings.fromJson(json.sockopt),
             MasqueStreamSettings.fromJson(json.masqueSettings),
-            XDriveStreamSettings.fromJson(json.xdriveSettings),
+            XDriveStreamSettings.fromJson({ ...(json.xdriveSettings || {}),
+                frontAddress: json.network === 'xdrive' ? json.address : '', frontPort: json.network === 'xdrive' ? json.port : 0 }),
         );
     }
 
@@ -1816,6 +1892,8 @@ class StreamSettings extends CommonClass {
             hysteriaSettings: network === 'hysteria' ? this.hysteria.toJson() : undefined,
             masqueSettings: network === 'masque' ? this.masque.toJson() : undefined,
             xdriveSettings: network === 'xdrive' ? this.xdrive.toJson() : undefined,
+            address: network === 'xdrive' && this.xdrive.frontAddress ? this.xdrive.frontAddress : undefined,
+            port: network === 'xdrive' && this.xdrive.frontAddress && this.xdrive.frontPort ? this.xdrive.frontPort : undefined,
             finalmask: this.hasFinalMask ? this.finalmask.toJson() : undefined,
             sockopt: this.sockopt != undefined ? this.sockopt.toJson() : undefined,
         };
@@ -2687,12 +2765,22 @@ Outbound.SocksSettings = class extends CommonClass {
     }
 };
 Outbound.HttpSettings = class extends CommonClass {
-    constructor(address, port, user, pass) {
+    constructor(address, port, user, pass, headers = []) {
         super();
         this.address = address;
         this.port = port;
         this.user = user;
         this.pass = pass;
+        // sent with every CONNECT request
+        this.headers = headers;
+    }
+
+    addHeader(name = '', value = '') {
+        this.headers.push({ name, value });
+    }
+
+    removeHeader(index) {
+        this.headers.splice(index, 1);
     }
 
     static fromJson(json = {}) {
@@ -2702,6 +2790,7 @@ Outbound.HttpSettings = class extends CommonClass {
             server.port,
             server.user ?? '',
             server.pass ?? '',
+            RequestHeaders.fromJson(json.headers),
         );
     }
 
@@ -2711,6 +2800,7 @@ Outbound.HttpSettings = class extends CommonClass {
             port: this.port,
             user: ObjectUtil.isEmpty(this.user) ? undefined : this.user,
             pass: ObjectUtil.isEmpty(this.user) ? undefined : this.pass,
+            headers: RequestHeaders.toJson(this.headers),
         };
     }
 };

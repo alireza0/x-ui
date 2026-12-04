@@ -355,6 +355,8 @@
 "downloadSettingsDesc" = "Tách biệt upstream/downstream XHTTP. Khi bật, JSON dưới đây được chia sẻ với client qua \"extra.downloadSettings\". Phải là một đối tượng streamSettings đầy đủ (address, port, network, security, tlsSettings/realitySettings, xhttpSettings, sockopt). xhttpSettings.path bên trong PHẢI trùng với upload path."
 "downloadJSON" = "JSON Download"
 "hostHeaderForbidden" = "Header \"Host\" không được phép ở đây; dùng trường Host phía trên."
+"sessionIDTable" = "Bảng ký tự Session ID"
+"sessionIDLength" = "Độ dài Session ID"
 
 [pages.inbounds.stream.tls]
 "sni" = "SNI"
@@ -411,6 +413,7 @@
 "dialerProxy" = "Dialer Proxy"
 "interfaceName" = "Tên Interface"
 "trustedXForwardedFor" = "Trusted X-Forwarded-For"
+"tcpFastOpen" = "TCP Fast Open"
 
 [pages.inbounds.stream.sniffing]
 "metadataOnly" = "Chỉ Metadata"
@@ -422,6 +425,11 @@
 "serviceName" = "Service Name"
 "authority" = "Authority"
 "multiMode" = "Multi Mode"
+"userAgent" = "User Agent"
+"idleTimeout" = "Thời gian chờ nhàn rỗi (s)"
+"healthCheckTimeout" = "Thời gian kiểm tra (s)"
+"permitWithoutStream" = "Keepalive khi không có stream"
+"initialWindowsSize" = "Kích thước cửa sổ ban đầu"
 
 [pages.inbounds.stream.kcp]
 "tti" = "TTI (ms)"
@@ -545,6 +553,9 @@
 "eagerWindowMs" = "Cửa sổ Eager (ms)"
 "holeTimeoutMs" = "Thời gian chờ Hole (ms)"
 "sessionTtlSeconds" = "TTL phiên (giây)"
+"serviceConnection" = "Kết nối tới dịch vụ"
+"frontAddress" = "Địa chỉ kết nối"
+"frontPort" = "Cổng kết nối"
 
 [pages.inbounds.masque]
 "address" = "Địa chỉ đường hầm"

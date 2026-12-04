@@ -355,6 +355,8 @@
 "downloadSettingsDesc" = "جداسازی بالادست/پایین‌دست XHTTP. وقتی فعال است، JSON زیر از طریق «extra.downloadSettings» با کلاینت‌ها به اشتراک گذاشته می‌شود. باید یک شیء streamSettings کامل باشد (address، port، network، security، tlsSettings/realitySettings، xhttpSettings، sockopt). مسیر xhttpSettings.path داخلی باید با مسیر آپلود یکسان باشد."
 "downloadJSON" = "JSON دانلود"
 "hostHeaderForbidden" = "هدر «Host» در اینجا مجاز نیست؛ از فیلد Host بالا استفاده کنید."
+"sessionIDTable" = "جدول کاراکتر Session ID"
+"sessionIDLength" = "طول Session ID"
 
 [pages.inbounds.stream.tls]
 "sni" = "SNI"
@@ -411,6 +413,7 @@
 "dialerProxy" = "Dialer Proxy"
 "interfaceName" = "نام Interface"
 "trustedXForwardedFor" = "Trusted X-Forwarded-For"
+"tcpFastOpen" = "TCP Fast Open"
 
 [pages.inbounds.stream.sniffing]
 "metadataOnly" = "فقط Metadata"
@@ -422,6 +425,11 @@
 "serviceName" = "نام سرویس"
 "authority" = "Authority"
 "multiMode" = "Multi Mode"
+"userAgent" = "User Agent"
+"idleTimeout" = "زمان بیکاری (ثانیه)"
+"healthCheckTimeout" = "زمان بررسی سلامت (ثانیه)"
+"permitWithoutStream" = "Keepalive بدون Stream"
+"initialWindowsSize" = "اندازه اولیه پنجره"
 
 [pages.inbounds.stream.kcp]
 "tti" = "TTI (میلی‌ثانیه)"
@@ -545,6 +553,9 @@
 "eagerWindowMs" = "پنجره Eager (ms)"
 "holeTimeoutMs" = "مهلت Hole (ms)"
 "sessionTtlSeconds" = "عمر نشست (ثانیه)"
+"serviceConnection" = "اتصال به سرویس"
+"frontAddress" = "آدرس اتصال"
+"frontPort" = "پورت اتصال"
 
 [pages.inbounds.masque]
 "address" = "آدرس‌های تونل"

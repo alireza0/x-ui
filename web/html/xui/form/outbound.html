@@ -384,6 +384,23 @@
         <a-form-item label='{{ i18n "password" }}'>
             <a-input v-model.trim="outbound.settings.pass"></a-input>
         </a-form-item>
+        <template v-if="outbound.protocol === Protocols.HTTP">
+            <a-form-item label='{{ i18n "pages.inbounds.stream.tcp.requestHeader" }}'>
+                <a-button icon="plus" size="small" @click="outbound.settings.addHeader()"></a-button>
+            </a-form-item>
+            <a-form-item :wrapper-col="{ span: 24 }" v-if="outbound.settings.headers.length > 0">
+                <a-input-group compact v-for="(header, index) in outbound.settings.headers">
+                    <a-input style="width: 50%" v-model.trim="header.name"
+                        placeholder='{{ i18n "pages.inbounds.stream.general.name" }}'>
+                        <template slot="addonBefore" style="margin: 0;">[[ index+1 ]]</template>
+                    </a-input>
+                    <a-input style="width: 50%" v-model.trim="header.value"
+                        placeholder='{{ i18n "pages.inbounds.stream.general.value" }}'>
+                        <a-button slot="addonAfter" size="small" @click="outbound.settings.removeHeader(index)">-</a-button>
+                    </a-input>
+                </a-input-group>
+            </a-form-item>
+        </template>
     </template>
     <!-- trojan/shadowsocks -->
     <template v-if="[Protocols.Trojan, Protocols.Shadowsocks].includes(outbound.protocol)">
@@ -493,6 +510,21 @@
         <a-form-item label='{{ i18n "path" }}'>
             <a-input v-model.trim="outbound.stream.ws.path"></a-input>
         </a-form-item>
+        <a-form-item label='{{ i18n "pages.inbounds.stream.tcp.requestHeader" }}'>
+            <a-button icon="plus" size="small" @click="outbound.stream.ws.addHeader()"></a-button>
+        </a-form-item>
+        <a-form-item :wrapper-col="{ span: 24 }" v-if="outbound.stream.ws.headers.length > 0">
+            <a-input-group compact v-for="(header, index) in outbound.stream.ws.headers">
+                <a-input style="width: 50%" v-model.trim="header.name"
+                    placeholder='{{ i18n "pages.inbounds.stream.general.name" }}'>
+                    <template slot="addonBefore" style="margin: 0;">[[ index+1 ]]</template>
+                </a-input>
+                <a-input style="width: 50%" v-model.trim="header.value"
+                    placeholder='{{ i18n "pages.inbounds.stream.general.value" }}'>
+                    <a-button slot="addonAfter" size="small" @click="outbound.stream.ws.removeHeader(index)">-</a-button>
+                </a-input>
+            </a-input-group>
+        </a-form-item>
     </template>
  
     <!-- grpc -->
@@ -506,6 +538,21 @@
         <a-form-item label='{{ i18n "pages.inbounds.stream.grpc.multiMode" }}'>
             <a-switch v-model="outbound.stream.grpc.multiMode"></a-switch>
         </a-form-item>
+        <a-form-item label='{{ i18n "pages.inbounds.stream.grpc.userAgent" }}'>
+            <a-input v-model.trim="outbound.stream.grpc.userAgent"></a-input>
+        </a-form-item>
+        <a-form-item label='{{ i18n "pages.inbounds.stream.grpc.idleTimeout" }}'>
+            <a-input-number v-model.number="outbound.stream.grpc.idleTimeout" :min="0" placeholder="0"></a-input-number>
+        </a-form-item>
+        <a-form-item label='{{ i18n "pages.inbounds.stream.grpc.healthCheckTimeout" }}'>
+            <a-input-number v-model.number="outbound.stream.grpc.healthCheckTimeout" :min="0" placeholder="0"></a-input-number>
+        </a-form-item>
+        <a-form-item label='{{ i18n "pages.inbounds.stream.grpc.permitWithoutStream" }}'>
+            <a-switch v-model="outbound.stream.grpc.permitWithoutStream"></a-switch>
+        </a-form-item>
+        <a-form-item label='{{ i18n "pages.inbounds.stream.grpc.initialWindowsSize" }}'>
+            <a-input-number v-model.number="outbound.stream.grpc.initialWindowsSize" :min="0" placeholder="0"></a-input-number>
+        </a-form-item>
     </template>
 
     <!-- httpupgrade -->
@@ -515,6 +562,21 @@
         </a-form-item>
         <a-form-item label='{{ i18n "path" }}'>
             <a-input v-model.trim="outbound.stream.httpupgrade.path"></a-input>
+        </a-form-item>
+        <a-form-item label='{{ i18n "pages.inbounds.stream.tcp.requestHeader" }}'>
+            <a-button icon="plus" size="small" @click="outbound.stream.httpupgrade.addHeader()"></a-button>
+        </a-form-item>
+        <a-form-item :wrapper-col="{ span: 24 }" v-if="outbound.stream.httpupgrade.headers.length > 0">
+            <a-input-group compact v-for="(header, index) in outbound.stream.httpupgrade.headers">
+                <a-input style="width: 50%" v-model.trim="header.name"
+                    placeholder='{{ i18n "pages.inbounds.stream.general.name" }}'>
+                    <template slot="addonBefore" style="margin: 0;">[[ index+1 ]]</template>
+                </a-input>
+                <a-input style="width: 50%" v-model.trim="header.value"
+                    placeholder='{{ i18n "pages.inbounds.stream.general.value" }}'>
+                    <a-button slot="addonAfter" size="small" @click="outbound.stream.httpupgrade.removeHeader(index)">-</a-button>
+                </a-input>
+            </a-input-group>
         </a-form-item>
     </template>
     
@@ -585,6 +647,8 @@
                         <a-select-option value>Default (queryInHeader)</a-select-option>
                         <a-select-option value="queryInHeader">queryInHeader</a-select-option>
                         <a-select-option value="header">header</a-select-option>
+                        <a-select-option value="cookie">cookie</a-select-option>
+                        <a-select-option value="query">query</a-select-option>
                     </a-select>
                 </a-form-item>
                 <a-form-item label='{{ i18n "pages.inbounds.stream.xhttp.paddingMethod" }}'>
@@ -619,6 +683,13 @@
                 v-if="outbound.stream.xhttp.extra.sessionIDPlacement && outbound.stream.xhttp.extra.sessionIDPlacement !== 'path'">
                 <a-input v-model.trim="outbound.stream.xhttp.extra.sessionIDKey"
                     placeholder="x_session"></a-input>
+            </a-form-item>
+            <a-form-item label='{{ i18n "pages.inbounds.stream.xhttp.sessionIDTable" }}'>
+                <a-auto-complete v-model.trim="outbound.stream.xhttp.extra.sessionIDTable" placeholder="hex"
+                    :data-source="['hex', 'HEX', 'number', 'alphabet', 'ALPHABET', 'Alphabet', 'base36', 'BASE36', 'Base62']"></a-auto-complete>
+            </a-form-item>
+            <a-form-item label='{{ i18n "pages.inbounds.stream.xhttp.sessionIDLength" }}' v-if="outbound.stream.xhttp.extra.sessionIDTable">
+                <a-input v-model.trim="outbound.stream.xhttp.extra.sessionIDLength" placeholder="16-32"></a-input>
             </a-form-item>
             <a-form-item label='{{ i18n "pages.inbounds.stream.xhttp.seqPlacement" }}'>
                 <a-select v-model="outbound.stream.xhttp.extra.seqPlacement"
@@ -698,6 +769,12 @@
     <!-- xdrive -->
     <template v-if="outbound.stream.network === 'xdrive'">
         {{template "form/xdriveFields" "outbound.stream.xdrive"}}
+        <a-form-item label='{{ i18n "pages.inbounds.stream.xdrive.frontAddress" }}'>
+            <a-input v-model.trim="outbound.stream.xdrive.frontAddress" placeholder="142.250.0.0"></a-input>
+        </a-form-item>
+        <a-form-item label='{{ i18n "pages.inbounds.stream.xdrive.frontPort" }}' v-if="outbound.stream.xdrive.frontAddress">
+            <a-input-number v-model.number="outbound.stream.xdrive.frontPort" :min="0" :max="65535" placeholder="443"></a-input-number>
+        </a-form-item>
         {{template "form/xmuxFields" "outbound.stream.xdrive"}}
     </template>
     <!-- masque -->

@@ -486,6 +486,13 @@ class HttpUpgradeStreamSettings extends XrayCommonClass {
     }
 }
 
+// A length as the core reads it: a number, or a "from-to" range as text.
+function xhttpLength(value) {
+    const text = String(value ?? '').trim();
+    if (text === '') return undefined;
+    return /^\d+$/.test(text) ? Number(text) : text;
+}
+
 class XhttpExtraSettings extends XrayCommonClass {
     constructor({
         headers = [],
@@ -502,6 +509,8 @@ class XhttpExtraSettings extends XrayCommonClass {
         uplinkHTTPMethod = '',
         sessionIDPlacement = '',
         sessionIDKey = '',
+        sessionIDTable = '',
+        sessionIDLength = '',
         seqPlacement = '',
         seqKey = '',
         uplinkDataPlacement = '',
@@ -528,6 +537,9 @@ class XhttpExtraSettings extends XrayCommonClass {
         this.uplinkHTTPMethod = uplinkHTTPMethod;
         this.sessionIDPlacement = sessionIDPlacement;
         this.sessionIDKey = sessionIDKey;
+        this.sessionIDTable = sessionIDTable;
+        // edited as "from-to"; the core takes a number or such a range
+        this.sessionIDLength = sessionIDLength === undefined || sessionIDLength === null ? '' : String(sessionIDLength);
         this.seqPlacement = seqPlacement;
         this.seqKey = seqKey;
         this.uplinkDataPlacement = uplinkDataPlacement;
@@ -592,7 +604,7 @@ class XhttpExtraSettings extends XrayCommonClass {
             'scMaxBufferedPosts', 'scStreamUpServerSecs', 'noSSEHeader', 'serverMaxHeaderBytes',
             'xPaddingBytes', 'xPaddingObfsMode', 'xPaddingKey', 'xPaddingHeader',
             'xPaddingPlacement', 'xPaddingMethod',
-            'uplinkHTTPMethod', 'sessionIDPlacement', 'sessionIDKey',
+            'uplinkHTTPMethod', 'sessionIDPlacement', 'sessionIDKey', 'sessionIDTable', 'sessionIDLength',
             'seqPlacement', 'seqKey',
             'uplinkDataPlacement', 'uplinkDataKey', 'uplinkChunkSize',
             'noGRPCHeader', 'scMaxEachPostBytes', 'scMinPostsIntervalMs',
@@ -618,6 +630,8 @@ class XhttpExtraSettings extends XrayCommonClass {
             uplinkHTTPMethod: json.uplinkHTTPMethod,
             sessionIDPlacement: json.sessionIDPlacement,
             sessionIDKey: json.sessionIDKey,
+            sessionIDTable: json.sessionIDTable,
+            sessionIDLength: json.sessionIDLength,
             seqPlacement: json.seqPlacement,
             seqKey: json.seqKey,
             uplinkDataPlacement: json.uplinkDataPlacement,
@@ -656,6 +670,8 @@ class XhttpExtraSettings extends XrayCommonClass {
             uplinkHTTPMethod: XrayCommonClass.shrinkObject(this.uplinkHTTPMethod),
             sessionIDPlacement: XrayCommonClass.shrinkObject(this.sessionIDPlacement),
             sessionIDKey: XrayCommonClass.shrinkObject(this.sessionIDKey),
+            sessionIDTable: XrayCommonClass.shrinkObject(this.sessionIDTable),
+            sessionIDLength: xhttpLength(this.sessionIDLength),
             seqPlacement: XrayCommonClass.shrinkObject(this.seqPlacement),
             seqKey: XrayCommonClass.shrinkObject(this.seqKey),
             uplinkDataPlacement: XrayCommonClass.shrinkObject(this.uplinkDataPlacement),
@@ -796,8 +812,24 @@ class XDriveStreamSettings extends XrayCommonClass {
         eagerWindowMs = 0,
         holeTimeoutMs = 0,
         template = '',
+        xmux = undefined,
+        // the server is a client of the storage service too: the TLS it
+        // dials the service with, and an address and port to dial instead
+        serviceTls = false,
+        serviceServerName = '',
+        serviceFingerprint = '',
+        serviceAlpn = [],
+        frontAddress = '',
+        frontPort = 0,
     } = {}) {
         super();
+        this.xmux = xmux;
+        this.serviceTls = serviceTls;
+        this.serviceServerName = serviceServerName;
+        this.serviceFingerprint = serviceFingerprint;
+        this.serviceAlpn = serviceAlpn;
+        this.frontAddress = frontAddress;
+        this.frontPort = frontPort;
         this.service = service;
         this.remoteFolder = remoteFolder;
         this.secrets = secrets;
@@ -845,7 +877,52 @@ class XDriveStreamSettings extends XrayCommonClass {
             'sessionTtlSeconds', 'concurrency', 'eagerWindowMs', 'holeTimeoutMs']) {
             if (this[key]) result[key] = this[key];
         }
+        if (this.xmux) {
+            const xmux = {};
+            for (const key of ['maxConcurrency', 'maxConnections', 'cMaxReuseTimes', 'hMaxRequestTimes', 'hMaxReusableSecs', 'hKeepAlivePeriod']) {
+                const value = XrayCommonClass.shrinkObject(this.xmux[key]);
+                if (value !== undefined) xmux[key] = value;
+            }
+            if (Object.keys(xmux).length > 0) result.xmux = xmux;
+        }
         return result;
+    }
+
+    get enableXmux() {
+        return this.xmux !== undefined;
+    }
+
+    set enableXmux(value) {
+        this.xmux = value ? (this.xmux || {}) : undefined;
+    }
+
+    // The stream-level keys of the connection to the storage service.
+    streamKeys() {
+        const keys = {};
+        if (this.serviceTls) {
+            keys.security = 'tls';
+            keys.tlsSettings = {
+                serverName: XrayCommonClass.shrinkObject(this.serviceServerName),
+                fingerprint: XrayCommonClass.shrinkObject(this.serviceFingerprint),
+                alpn: this.serviceAlpn.length > 0 ? this.serviceAlpn : undefined,
+            };
+        }
+        if (this.frontAddress) keys.address = this.frontAddress;
+        if (this.frontAddress && this.frontPort) keys.port = this.frontPort;
+        return keys;
+    }
+
+    readStreamKeys(json = {}) {
+        if (json.security === 'tls') {
+            const tls = json.tlsSettings || {};
+            this.serviceTls = true;
+            this.serviceServerName = tls.serverName || '';
+            this.serviceFingerprint = tls.fingerprint || '';
+            this.serviceAlpn = Array.isArray(tls.alpn) ? tls.alpn : [];
+        }
+        this.frontAddress = json.address || '';
+        this.frontPort = json.port || 0;
+        return this;
     }
 }
 
@@ -1298,9 +1375,12 @@ class SockoptStreamSettings extends XrayCommonClass {
         interfaceName = "",
         trustedXForwardedFor = [],
         customSockopt = [],
+        tcpFastOpen = false,
     ) {
         super();
         this.acceptProxyProtocol = acceptProxyProtocol;
+        // true, or a queue length on a listener
+        this.tcpFastOpen = tcpFastOpen;
         this.mark = mark;
         this.tproxy = tproxy;
         this.tcpMptcp = tcpMptcp;
@@ -1337,12 +1417,14 @@ class SockoptStreamSettings extends XrayCommonClass {
             json.interface,
             json.trustedXForwardedFor || [],
             json.customSockopt || [],
+            json.tcpFastOpen ?? false,
         );
     }
 
     toJson() {
         const result = {
             acceptProxyProtocol: this.acceptProxyProtocol ? true : undefined,
+            tcpFastOpen: this.tcpFastOpen || undefined,
             mark: XrayCommonClass.shrinkObject(this.mark),
             tproxy: this.tproxy === "off" ? undefined : this.tproxy,
             tcpMptcp: this.tcpMptcp ? true : undefined,
@@ -2113,12 +2195,23 @@ class StreamSettings extends XrayCommonClass {
             FinalMaskStreamSettings.fromJson(json.finalmask),
             SockoptStreamSettings.fromJson(json.sockopt),
             MasqueStreamSettings.fromJson(json.masqueSettings),
-            XDriveStreamSettings.fromJson(json.xdriveSettings),
+            XDriveStreamSettings.fromJson(json.xdriveSettings).readStreamKeys(json.network === 'xdrive' ? json : {}),
         );
     }
 
     toJson() {
         const network = this.network;
+        if (network === 'xdrive') {
+            return {
+                network: network,
+                security: 'none',
+                externalProxy: this.externalProxy.map(ep => ep.toJson()),
+                xdriveSettings: this.xdrive.toJson(),
+                finalmask: this.hasFinalMask ? this.finalmask.toJson() : undefined,
+                sockopt: this.sockopt != undefined ? this.sockopt.toJson() : undefined,
+                ...this.xdrive.streamKeys(),
+            };
+        }
         return {
             network: network,
             security: this.security,

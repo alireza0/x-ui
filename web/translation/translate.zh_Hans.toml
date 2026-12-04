@@ -355,6 +355,8 @@
 "downloadSettingsDesc" = "XHTTP 上下行分离。启用后下面的 JSON 通过 \"extra.downloadSettings\" 分享给客户端。必须是完整的 streamSettings 对象（address、port、network、security、tlsSettings/realitySettings、xhttpSettings、sockopt）。内部 xhttpSettings.path 必须与上行路径相同。"
 "downloadJSON" = "下载 JSON"
 "hostHeaderForbidden" = "此处不允许使用 \"Host\" 头；请使用上面的 Host 字段。"
+"sessionIDTable" = "Session ID 字符表"
+"sessionIDLength" = "Session ID 长度"
 
 [pages.inbounds.stream.tls]
 "sni" = "SNI"
@@ -411,6 +413,7 @@
 "dialerProxy" = "Dialer 代理"
 "interfaceName" = "接口名称"
 "trustedXForwardedFor" = "受信 X-Forwarded-For"
+"tcpFastOpen" = "TCP 快速打开"
 
 [pages.inbounds.stream.sniffing]
 "metadataOnly" = "仅元数据"
@@ -422,6 +425,11 @@
 "serviceName" = "Service Name"
 "authority" = "Authority"
 "multiMode" = "Multi Mode"
+"userAgent" = "User Agent"
+"idleTimeout" = "空闲超时（秒）"
+"healthCheckTimeout" = "健康检查超时（秒）"
+"permitWithoutStream" = "无流时保活"
+"initialWindowsSize" = "初始窗口大小"
 
 [pages.inbounds.stream.kcp]
 "tti" = "TTI (毫秒)"
@@ -545,6 +553,9 @@
 "eagerWindowMs" = "Eager 窗口（毫秒）"
 "holeTimeoutMs" = "Hole 超时（毫秒）"
 "sessionTtlSeconds" = "会话 TTL（秒）"
+"serviceConnection" = "到服务的连接"
+"frontAddress" = "连接地址"
+"frontPort" = "连接端口"
 
 [pages.inbounds.masque]
 "address" = "隧道地址"
