@@ -1038,7 +1038,7 @@
           "Outbounds"
         ],
         "summary": "Create an outbound",
-        "description": "`settings`, `streamSettings`, `proxySettings` and `mux` are JSON documents passed as strings.",
+        "description": "`settings`, `streamSettings` and `proxySettings` are JSON documents passed as strings. VLESS and VMess multiplex by `multiplex` in `settings`; a `mux` document, as before Xray-core v26.12.22, is still taken and moved there.",
         "responses": {
           "200": {
             "description": "The outbound was created. Failures are also returned with HTTP 200 and success=false.",
@@ -2456,7 +2456,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "version tag, for example v26.11.9"
+            "description": "version tag, for example v26.12.22"
           }
         ],
         "responses": {
@@ -2731,7 +2731,9 @@
             "type": "string"
           },
           "mux": {
-            "type": "string"
+            "type": "string",
+            "deprecated": true,
+            "description": "read only on input, where it becomes `multiplex` in `settings`"
           },
           "targetStrategy": {
             "type": "string"

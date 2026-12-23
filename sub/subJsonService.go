@@ -306,14 +306,21 @@ func (s *SubJsonService) genOutbound(inbound *model.Inbound, streamSettings map[
 	outbound.Protocol = string(inbound.Protocol)
 	outbound.Tag = "proxy"
 
-	// The core rejects mux on a MASQUE outbound.
-	if s.mux != "" && inbound.Protocol != model.Masque {
-		outbound.Mux = json_util.RawMessage(s.mux)
+	// Clients on a core before v26.12.22 read "mux", newer ones only
+	// "multiplex" in the settings, and each ignores the other. Older cores
+	// reject mux on a MASQUE outbound.
+	mux := s.mux
+	if inbound.Protocol == model.Masque {
+		mux = ""
 	}
-	// XDRIVE clients need mux for every connection; the configured one is kept
-	// when the core takes it.
-	if network, _ := streamSettings["network"].(string); network == "xdrive" && !xray.XDriveMuxValid(s.mux) {
-		outbound.Mux = json_util.RawMessage(`{"enabled":true}`)
+	multiplex := xray.MultiplexFromMux(mux)
+	// XDRIVE clients multiplex every connection, older ones only when mux says
+	// so; the configured one is kept when the core takes it.
+	if network, _ := streamSettings["network"].(string); network == "xdrive" && !xray.XDriveMuxValid(mux) {
+		mux, multiplex = `{"enabled":true}`, nil
+	}
+	if mux != "" {
+		outbound.Mux = json_util.RawMessage(mux)
 	}
 
 	var inboundSettings map[string]interface{}
@@ -377,6 +384,10 @@ func (s *SubJsonService) genOutbound(inbound *model.Inbound, streamSettings map[
 		streamSettings["masqueSettings"] = masqueStream
 		streamSettings["network"] = "masque"
 		streamSettings["security"] = "tls"
+	}
+
+	if multiplex != nil && xray.HasMultiplex(outbound.Protocol) {
+		settings["multiplex"] = multiplex
 	}
 
 	outbound.StreamSettings = streamSettings

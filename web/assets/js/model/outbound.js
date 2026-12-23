@@ -1504,7 +1504,7 @@ class QuicParams extends CommonClass {
     }
 
     // A bandwidth in Mbps from the core's form, such as "1 gbps": its units
-    // count 1024 to the next, and a bare number is in bits, or in Mbps where
+    // count 1000 to the next, and a bare number is in bits, or in Mbps where
     // a share link gives it.
     static getMbpsInt(v, bareUnit = 'bps') {
         if (typeof v === 'number') return v;
@@ -1514,7 +1514,7 @@ class QuicParams extends CommonClass {
         const powers = { b: -2, bps: -2, k: -1, kb: -1, kbps: -1, m: 0, mb: 0, mbps: 0, g: 1, gb: 1, gbps: 1, t: 2, tb: 2, tbps: 2 };
         const power = powers[match[2] || bareUnit];
         if (power === undefined) return 0;
-        return Number((parseFloat(match[1]) * Math.pow(1024, power)).toPrecision(6));
+        return Number((parseFloat(match[1]) * Math.pow(1000, power)).toPrecision(6));
     }
 
     static fromJson(json = {}) {
@@ -1968,31 +1968,57 @@ class StreamSettings extends CommonClass {
     }
 }
 
+// VLESS and VMess outbounds carry many connections in one by "multiplex" in
+// their settings. The outbound's own "mux" of Xray-core before v26.12.22, which
+// newer ones ignore, still loads.
 class Mux extends CommonClass {
-    constructor(enabled = false, concurrency = 8, xudpConcurrency = 16, xudpProxyUDP443 = "reject") {
+    constructor({
+        enabled = false,
+        maxInnerConns = 8,
+        xudpMaxInnerConns = 16,
+        xudpProxyUDP443 = 'reject',
+        maxReuseTimes = 0,
+        xudpMaxReuseTimes = 0,
+    } = {}) {
         super();
         this.enabled = enabled;
-        this.concurrency = concurrency;
-        this.xudpConcurrency = xudpConcurrency;
+        this.maxInnerConns = maxInnerConns;
+        this.xudpMaxInnerConns = xudpMaxInnerConns;
         this.xudpProxyUDP443 = xudpProxyUDP443;
+        this.maxReuseTimes = maxReuseTimes;
+        this.xudpMaxReuseTimes = xudpMaxReuseTimes;
     }
 
-    static fromJson(json = {}) {
-        if (Object.keys(json).length === 0) return undefined;
-        return new Mux(
-            json.enabled,
-            json.concurrency,
-            json.xudpConcurrency,
-            json.xudpProxyUDP443,
-        );
+    static fromJson(multiplex, mux) {
+        if (multiplex && typeof multiplex === 'object') {
+            const json = {
+                maxInnerConns: multiplex.maxInnerConns || 0,
+                xudpMaxInnerConns: multiplex.xudpMaxInnerConns || 0,
+                xudpProxyUDP443: multiplex.xudpProxyUDP443 || 'reject',
+                maxReuseTimes: multiplex.maxReuseTimes || 0,
+                xudpMaxReuseTimes: multiplex.xudpMaxReuseTimes || 0,
+            };
+            return new Mux({ ...json, enabled: json.maxInnerConns > 0 || json.xudpMaxInnerConns > 0 });
+        }
+        if (!mux?.enabled) return new Mux();
+        // a negative count was "off", and 0 the default for TCP
+        const json = {
+            maxInnerConns: Math.max(mux.concurrency || 8, 0),
+            xudpMaxInnerConns: Math.max(mux.xudpConcurrency || 0, 0),
+            xudpProxyUDP443: mux.xudpProxyUDP443 || 'reject',
+        };
+        return new Mux({ ...json, enabled: json.maxInnerConns > 0 || json.xudpMaxInnerConns > 0 });
     }
 
     toJson() {
+        // the core reads a missing count as "off"
+        if (!this.enabled || !(this.maxInnerConns > 0 || this.xudpMaxInnerConns > 0)) return undefined;
         return {
-            enabled: this.enabled,
-            concurrency: this.concurrency,
-            xudpConcurrency: this.xudpConcurrency,
+            maxInnerConns: this.maxInnerConns || undefined,
+            xudpMaxInnerConns: this.xudpMaxInnerConns || undefined,
             xudpProxyUDP443: this.xudpProxyUDP443,
+            maxReuseTimes: this.maxReuseTimes || undefined,
+            xudpMaxReuseTimes: this.xudpMaxReuseTimes || undefined,
         };
     }
 }
@@ -2094,15 +2120,8 @@ class Outbound extends CommonClass {
             return false;
         }
 
-        // Allow Mux only for these protocols
-        return [
-            Protocols.VMess,
-            Protocols.VLESS,
-            Protocols.Trojan,
-            Protocols.Shadowsocks,
-            Protocols.HTTP,
-            Protocols.Socks
-        ].includes(this.protocol);
+        // only these have it in the core
+        return [Protocols.VMess, Protocols.VLESS].includes(this.protocol);
     }
 
     hasServers() {
@@ -2160,7 +2179,7 @@ class Outbound extends CommonClass {
             Outbound.Settings.fromJson(json.protocol, json.settings),
             stream,
             json.sendThrough,
-            Mux.fromJson(json.mux),
+            Mux.fromJson(json.settings?.multiplex, json.mux),
             targetStrategy,
         )
     }
@@ -2181,6 +2200,10 @@ class Outbound extends CommonClass {
         if (this.protocol === Protocols.VLESS && !this.canEnableTlsFlow() && settingsOut) {
             delete settingsOut.flow;
         }
+        // nor a mux left on from another protocol or transport
+        if (settingsOut && this.mux?.enabled && this.canEnableMux()) {
+            settingsOut.multiplex = this.mux.toJson();
+        }
         if (settingsOut && typeof settingsOut === 'object') {
             Object.keys(settingsOut).forEach(k => {
                 if (settingsOut[k] === undefined || settingsOut[k] === null) delete settingsOut[k];
@@ -2192,8 +2215,6 @@ class Outbound extends CommonClass {
             ...(this.tag ? { tag: this.tag } : {}),
             ...(stream ? { streamSettings: stream } : {}),
             ...(this.sendThrough ? { sendThrough: this.sendThrough } : {}),
-            // nor a mux left on from another protocol or transport
-            ...(this.mux?.enabled && this.canEnableMux() ? { mux: this.mux } : {}),
             ...(this.targetStrategy && this.targetStrategy !== 'AsIs' ? { targetStrategy: this.targetStrategy } : {}),
         };
     }
@@ -2471,45 +2492,47 @@ Outbound.Settings = class extends CommonClass {
         return {};
     }
 };
-// Xray-core reads freedom's own "domainStrategy", "fragment" and "noises" as
-// deprecated stand-ins for the socket options and finalmask, and warns about
-// them on every start; an outbound saved with them loads into those, see
-// Outbound.fromJson.
+// Xray-core reads freedom's own "domainStrategy", "fragment", "noises" and
+// "proxyProtocol" as deprecated stand-ins for the socket options and finalmask,
+// and "finalRules" as one for "firewall", and warns about them on every start;
+// an outbound saved with them loads into those, see Outbound.fromJson.
 Outbound.FreedomSettings = class extends CommonClass {
     constructor(
         redirect = '',
-        finalRules = []
+        firewall = []
     ) {
         super();
         this.redirect = redirect;
-        this.finalRules = finalRules;
+        this.firewall = firewall;
     }
 
-    addFinalRule() {
-        this.finalRules.push(new Outbound.FreedomSettings.FinalRule());
+    addFirewallRule() {
+        this.firewall.push(new Outbound.FreedomSettings.FirewallRule());
     }
 
-    delFinalRule(index) {
-        this.finalRules.splice(index, 1);
+    delFirewallRule(index) {
+        this.firewall.splice(index, 1);
     }
 
     static fromJson(json = {}) {
+        const rules = json.firewall ?? json.finalRules;
         return new Outbound.FreedomSettings(
             json.redirect,
-            json.finalRules ? json.finalRules.map(rule => Outbound.FreedomSettings.FinalRule.fromJson(rule)) : undefined,
+            rules ? rules.map(rule => Outbound.FreedomSettings.FirewallRule.fromJson(rule)) : undefined,
         );
     }
 
     toJson() {
         return {
             redirect: CommonClass.shrinkObject(this.redirect),
-            finalRules: this.finalRules.length === 0 ? undefined : Outbound.FreedomSettings.FinalRule.toJsonArray(this.finalRules),
+            firewall: this.firewall.length === 0 ? undefined : Outbound.FreedomSettings.FirewallRule.toJsonArray(this.firewall),
         };
     }
 
-    // The finalmask masks the core makes of freedom's old "fragment" and
-    // "noises": the fragment's interval is the mask's delay, and a noise's
-    // "rand" packet is the length of random bytes.
+    // The finalmask masks the core makes of freedom's old "fragment", "noises"
+    // and "proxyProtocol": the fragment's interval is the mask's delay, a
+    // noise's "rand" packet is the length of random bytes, and the PROXY
+    // protocol header goes behind the other masks.
     static legacyMasks(json = {}) {
         const tcp = [], udp = [];
         const fragment = json.fragment;
@@ -2525,11 +2548,12 @@ Outbound.FreedomSettings = class extends CommonClass {
             return item;
         });
         if (noises.length > 0) udp.push({ type: 'noise', settings: { noise: noises } });
+        if ([1, 2].includes(json.proxyProtocol)) tcp.push({ type: 'proxy-protocol', settings: { version: json.proxyProtocol } });
         return { tcp, udp };
     }
 };
 
-Outbound.FreedomSettings.FinalRule = class extends CommonClass {
+Outbound.FreedomSettings.FirewallRule = class extends CommonClass {
     constructor(
         action = 'block',
         network = '',
@@ -2537,6 +2561,7 @@ Outbound.FreedomSettings.FinalRule = class extends CommonClass {
         ip = '',
         delay = '',
         logLevel = '',
+        reply = undefined,
     ) {
         super();
         this.action = action;
@@ -2545,10 +2570,11 @@ Outbound.FreedomSettings.FinalRule = class extends CommonClass {
         this.ip = ip;
         this.delay = delay;
         this.logLevel = logLevel;
+        this.reply = reply;
     }
 
     static fromJson(json = {}) {
-        return new Outbound.FreedomSettings.FinalRule(
+        return new Outbound.FreedomSettings.FirewallRule(
             json.action,
             json.network,
             json.port,
@@ -2556,11 +2582,12 @@ Outbound.FreedomSettings.FinalRule = class extends CommonClass {
             // "blockDelay" is what Xray-core v26.11.9 renamed to "delay"
             json.delay ?? json.blockDelay,
             json.logLevel,
+            json.reply,
         );
     }
 
     toJson() {
-        // the core takes a delay and a log level on block rules only
+        // the core takes a delay, a log level and a reply on block rules only
         const block = this.action === 'block';
         return {
             action: this.action,
@@ -2569,6 +2596,7 @@ Outbound.FreedomSettings.FinalRule = class extends CommonClass {
             ip: ObjectUtil.isEmpty(this.ip) ? undefined : this.ip.split(',').map(s => s.trim()).filter(s => s.length > 0),
             delay: block ? CommonClass.shrinkObject(this.delay) : undefined,
             logLevel: block ? CommonClass.shrinkObject(this.logLevel) : undefined,
+            reply: block ? this.reply : undefined,
         };
     }
 };
@@ -2693,6 +2721,16 @@ Outbound.DNSSettings = class extends CommonClass {
         };
     }
 };
+// The core reads an outbound's server flat in its settings only; settings
+// saved in the old "vnext" or "servers" form, the first server with its first
+// user, still load. A flat address goes first, as it did in the core.
+Outbound.flatServer = function (json = {}) {
+    const servers = json.vnext ?? json.servers;
+    if (!ObjectUtil.isEmpty(json.address) || !Array.isArray(servers) || servers.length === 0) return json;
+    const server = servers[0] || {};
+    const user = Array.isArray(server.users) && server.users.length > 0 ? server.users[0] : {};
+    return { ...json, ...user, ...server };
+};
 Outbound.VmessSettings = class extends CommonClass {
     constructor(address, port, id, security) {
         super();
@@ -2703,6 +2741,7 @@ Outbound.VmessSettings = class extends CommonClass {
     }
 
     static fromJson(json = {}) {
+        json = Outbound.flatServer(json);
         if (ObjectUtil.isEmpty(json.address) || ObjectUtil.isEmpty(json.port)) return new Outbound.VmessSettings();
         return new Outbound.VmessSettings(
             json.address,
@@ -2736,6 +2775,7 @@ Outbound.VLESSSettings = class extends CommonClass {
     }
 
     static fromJson(json = {}) {
+        json = Outbound.flatServer(json);
         if (ObjectUtil.isEmpty(json.address) || ObjectUtil.isEmpty(json.port)) return new Outbound.VLESSSettings();
         return new Outbound.VLESSSettings(
             json.address,
@@ -2777,15 +2817,6 @@ Outbound.VLESSSettings = class extends CommonClass {
         }
         return result;
     }
-};
-// Trojan, Shadowsocks, SOCKS and HTTP outbounds are written flat, the only
-// form newer Xray-core reads; settings saved in the old "servers" form, the
-// first server with its first user, still load.
-Outbound.flatServer = function (json = {}) {
-    if (!Array.isArray(json.servers) || json.servers.length === 0) return json;
-    const server = json.servers[0] || {};
-    const user = Array.isArray(server.users) && server.users.length > 0 ? server.users[0] : {};
-    return { ...user, ...server };
 };
 Outbound.TrojanSettings = class extends CommonClass {
     constructor(address, port, password) {

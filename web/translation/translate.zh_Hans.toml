@@ -221,7 +221,7 @@
 "obtain" = "加载路由规则失败"
 
 [pages.outbounds]
-"finalRules" = "最终规则"
+"firewall" = "防火墙"
 "action" = "动作"
 "blockDelay" = "阻断延迟 (秒)"
 "title" = "出站"
@@ -276,6 +276,9 @@
 "concurrency" = "并发数"
 "xudpConcurrency" = "xudp 并发数"
 "xudpUDP443" = "xudp UDP 443"
+"maxReuseTimes" = "最大复用次数"
+"xudpMaxReuseTimes" = "xudp 最大复用次数"
+"maxReuseTimesDesc" = "一条多路复用连接在新建连接之前承载的连接数。0 表示使用核心默认值 1024。"
 "pinnedSha256" = "输入 SHA256 指纹（base64）"
 "customResponseData" = "自定义响应"
 "customResponseDataDesc" = "关闭连接前写回的字节（Base64），例如原始 HTTP 响应"
@@ -555,8 +558,8 @@
 
 [pages.inbounds.stream.xdrive]
 "service" = "存储服务"
-"serviceDesc" = "两端通过该存储交换数据，必须使用相同的服务和文件夹。凭据保存在客户端，仅适合自建使用，并请在出站启用 mux"
-"requirements" = "XDRIVE 仅适用于 VLESS 加密（入站设置 decryption，出站设置 encryption），不能使用 flow，且出站需开启 mux。"
+"serviceDesc" = "两端通过该存储交换数据，必须使用相同的服务和文件夹。凭据保存在客户端，仅适合自建使用"
+"requirements" = "XDRIVE 仅适用于 VLESS 加密（入站设置 decryption，出站设置 encryption），且不能使用 flow。两端须使用相同的 Xray 版本：v26.12.22 与旧版本不兼容。"
 "remoteFolder" = "远程文件夹"
 "remoteFolderDesc" = "Google Drive：文件夹 ID。Local：目录路径。Template：可用 {folder} 引用"
 "secrets" = "密钥"

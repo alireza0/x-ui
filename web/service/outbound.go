@@ -58,7 +58,10 @@ func (s *OutboundService) AddOutbound(outbound *model.Outbound) (*model.Outbound
 	if exist {
 		return outbound, false, common.NewError("Tag already exists:", outbound.Tag)
 	}
-	if err = xray.CheckXDriveOutbound(outbound.Protocol, outbound.Settings, outbound.StreamSettings, outbound.Mux); err != nil {
+	// an import or the API can still bring what the core no longer reads
+	outbound.Settings, outbound.StreamSettings, outbound.Mux = xray.UpgradeOutboundJSON(
+		outbound.Protocol, outbound.Settings, outbound.StreamSettings, outbound.Mux)
+	if err = xray.CheckXDriveOutbound(outbound.Protocol, outbound.Settings, outbound.StreamSettings); err != nil {
 		return outbound, false, err
 	}
 	if err = xray.CheckOutboundTLS(outbound.StreamSettings); err != nil {
@@ -131,7 +134,10 @@ func (s *OutboundService) UpdateOutbound(outbound *model.Outbound) (*model.Outbo
 	if exist {
 		return outbound, false, common.NewError("Tag already exists:", outbound.Tag)
 	}
-	if err = xray.CheckXDriveOutbound(outbound.Protocol, outbound.Settings, outbound.StreamSettings, outbound.Mux); err != nil {
+	// an import or the API can still bring what the core no longer reads
+	outbound.Settings, outbound.StreamSettings, outbound.Mux = xray.UpgradeOutboundJSON(
+		outbound.Protocol, outbound.Settings, outbound.StreamSettings, outbound.Mux)
+	if err = xray.CheckXDriveOutbound(outbound.Protocol, outbound.Settings, outbound.StreamSettings); err != nil {
 		return outbound, false, err
 	}
 	if err = xray.CheckOutboundTLS(outbound.StreamSettings); err != nil {

@@ -23,26 +23,36 @@ func TestCheckXDriveInbound(t *testing.T) {
 }
 
 func TestCheckXDriveOutbound(t *testing.T) {
-	const mux = `{"enabled":true,"concurrency":8,"xudpConcurrency":16,"xudpProxyUDP443":"reject"}`
 	for _, tc := range []struct {
-		name, protocol, settings, mux string
-		ok                            bool
+		name, protocol, settings string
+		ok                       bool
 	}{
-		{"flat vless with mux", "vless", `{"address":"a","port":1,"id":"u","encryption":"mlkem"}`, mux, true},
-		{"vnext vless with mux", "vless", `{"vnext":[{"users":[{"id":"u","encryption":"mlkem"}]}]}`, mux, true},
-		{"reverse needs no mux", "vless", `{"id":"u","encryption":"mlkem","reverse":{"tag":"r"}}`, "", true},
-		{"not vless", "vmess", `{}`, mux, false},
-		{"no encryption", "vless", `{"id":"u","encryption":"none"}`, mux, false},
-		{"flow", "vless", `{"id":"u","encryption":"mlkem","flow":"xtls-rprx-vision"}`, mux, false},
-		{"testpre", "vless", `{"id":"u","encryption":"mlkem","testpre":2}`, mux, false},
-		{"mux off", "vless", `{"id":"u","encryption":"mlkem"}`, `{"enabled":false}`, false},
-		{"no mux", "vless", `{"id":"u","encryption":"mlkem"}`, "", false},
-		{"negative concurrency", "vless", `{"id":"u","encryption":"mlkem"}`, `{"enabled":true,"concurrency":-1}`, false},
-		{"skip udp 443", "vless", `{"id":"u","encryption":"mlkem"}`, `{"enabled":true,"xudpProxyUDP443":"skip"}`, false},
+		{"without multiplex", "vless", `{"address":"a","port":1,"id":"u","encryption":"mlkem"}`, true},
+		{"with multiplex", "vless", `{"id":"u","encryption":"mlkem","multiplex":{"maxInnerConns":8,"xudpProxyUDP443":"allow"}}`, true},
+		{"skip udp 443 on a reverse proxy", "vless", `{"id":"u","encryption":"mlkem","reverse":{"tag":"r"},"multiplex":{"xudpProxyUDP443":"skip"}}`, true},
+		{"not vless", "vmess", `{}`, false},
+		{"no encryption", "vless", `{"id":"u","encryption":"none"}`, false},
+		{"flow", "vless", `{"id":"u","encryption":"mlkem","flow":"xtls-rprx-vision"}`, false},
+		{"testpre", "vless", `{"id":"u","encryption":"mlkem","testpre":2}`, false},
+		{"skip udp 443", "vless", `{"id":"u","encryption":"mlkem","multiplex":{"maxInnerConns":8,"xudpProxyUDP443":"skip"}}`, false},
 	} {
-		err := CheckXDriveOutbound(tc.protocol, tc.settings, xdriveStream, tc.mux)
+		err := CheckXDriveOutbound(tc.protocol, tc.settings, xdriveStream)
 		if (err == nil) != tc.ok {
 			t.Errorf("%s: err = %v", tc.name, err)
+		}
+	}
+}
+
+func TestXDriveMuxValid(t *testing.T) {
+	for mux, want := range map[string]bool{
+		`{"enabled":true,"concurrency":8,"xudpConcurrency":16,"xudpProxyUDP443":"reject"}`: true,
+		`{"enabled":false}`:                 false,
+		``:                                  false,
+		`{"enabled":true,"concurrency":-1}`: false,
+		`{"enabled":true,"xudpProxyUDP443":"skip"}`: false,
+	} {
+		if got := XDriveMuxValid(mux); got != want {
+			t.Errorf("XDriveMuxValid(%s) = %v", mux, got)
 		}
 	}
 }

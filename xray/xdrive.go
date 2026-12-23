@@ -6,9 +6,9 @@ import (
 	"github.com/alireza0/x-ui/util/common"
 )
 
-// Xray-core v26.10.21 only runs the xdrive transport under VLESS with its
-// encryption, without "flow", and on the client with Mux.Cool for every
-// connection. It refuses anything else while building the config, which keeps
+// Xray-core only runs the xdrive transport under VLESS with its encryption and
+// without "flow", and since v26.12.22 multiplexes every client connection on
+// its own. It refuses anything else while building the config, which keeps
 // all of Xray from starting, not only that inbound or outbound, so the panel
 // checks the same rules before saving.
 
@@ -48,33 +48,26 @@ func CheckXDriveInbound(protocol string, settings string, stream string) error {
 	return nil
 }
 
-// CheckXDriveOutbound rejects an xdrive outbound the core would refuse. Its
-// VLESS user is either the flat settings the panel writes or a vnext entry.
-func CheckXDriveOutbound(protocol string, settings string, stream string, mux string) error {
+// CheckXDriveOutbound rejects an xdrive outbound the core would refuse. The
+// settings are the flat ones UpgradeOutboundJSON leaves.
+func CheckXDriveOutbound(protocol string, settings string, stream string) error {
 	if !isXDrive(stream) {
 		return nil
 	}
 	if protocol != "vless" {
 		return common.NewError("the XDRIVE transport only works with VLESS")
 	}
-	type user struct {
+	var account struct {
 		Flow       string          `json:"flow"`
 		Encryption string          `json:"encryption"`
 		Testpre    int             `json:"testpre"`
 		Reverse    json.RawMessage `json:"reverse"`
+		Multiplex  struct {
+			XudpProxyUDP443 string `json:"xudpProxyUDP443"`
+		} `json:"multiplex"`
 	}
-	var parsed struct {
-		user
-		Vnext []struct {
-			Users []user `json:"users"`
-		} `json:"vnext"`
-	}
-	if json.Unmarshal([]byte(settings), &parsed) != nil {
+	if json.Unmarshal([]byte(settings), &account) != nil {
 		return nil
-	}
-	account := parsed.user
-	if len(parsed.Vnext) > 0 && len(parsed.Vnext[0].Users) > 0 {
-		account = parsed.Vnext[0].Users[0]
 	}
 	if account.Flow != "" {
 		return common.NewError("the XDRIVE transport doesn't support VLESS flow")
@@ -85,18 +78,18 @@ func CheckXDriveOutbound(protocol string, settings string, stream string, mux st
 	if account.Testpre != 0 {
 		return common.NewError("the XDRIVE transport doesn't support VLESS testpre")
 	}
-	// a reverse proxy opens its own mux
+	// a reverse proxy opens its own multiplexed connection
 	if len(account.Reverse) > 0 && string(account.Reverse) != "null" {
 		return nil
 	}
-	if !XDriveMuxValid(mux) {
-		return common.NewError(`the XDRIVE transport needs mux enabled, with no negative concurrency and no "skip" for UDP 443`)
+	if account.Multiplex.XudpProxyUDP443 == "skip" {
+		return common.NewError(`the XDRIVE transport multiplexes every connection, "skip" for UDP 443 doesn't work with it`)
 	}
 	return nil
 }
 
-// XDriveMuxValid reports whether a mux setting is one the core accepts on an
-// xdrive client.
+// XDriveMuxValid reports whether a legacy mux setting is one the cores before
+// v26.12.22 accept on an xdrive client; the JSON subscription still serves them.
 func XDriveMuxValid(mux string) bool {
 	var parsed struct {
 		Enabled         bool   `json:"enabled"`

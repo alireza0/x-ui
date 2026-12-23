@@ -32,20 +32,20 @@
       <a-input v-model="outbound.settings.redirect"></a-input>
     </a-form-item>
 
-    <!-- Final Rules -->
-    <a-form-item label='{{ i18n "pages.outbounds.finalRules" }}'>
-      <a-switch :checked="outbound.settings.finalRules.length > 0"
-        @change="checked => outbound.settings.finalRules = checked ? [new Outbound.FreedomSettings.FinalRule()] : []">
+    <!-- Firewall -->
+    <a-form-item label='{{ i18n "pages.outbounds.firewall" }}'>
+      <a-switch :checked="outbound.settings.firewall.length > 0"
+        @change="checked => outbound.settings.firewall = checked ? [new Outbound.FreedomSettings.FirewallRule()] : []">
       </a-switch>
     </a-form-item>
-    <template v-if="outbound.settings.finalRules.length > 0">
-      <a-form-item label='{{ i18n "pages.outbounds.finalRules" }}'>
-        <a-button icon="plus" type="primary" size="small" @click="outbound.settings.addFinalRule()"></a-button>
+    <template v-if="outbound.settings.firewall.length > 0">
+      <a-form-item label='{{ i18n "pages.outbounds.firewall" }}'>
+        <a-button icon="plus" type="primary" size="small" @click="outbound.settings.addFirewallRule()"></a-button>
       </a-form-item>
-      <a-form v-for="(rule, index) in outbound.settings.finalRules" :key="index" :colon="false"
+      <a-form v-for="(rule, index) in outbound.settings.firewall" :key="index" :colon="false"
         :label-col="{ md: {span:8} }" :wrapper-col="{ md: {span:14} }">
-        <a-divider style="margin:0;"> {{ i18n "pages.outbounds.finalRules" }} [[ index + 1 ]]
-          <a-icon type="delete" @click="() => outbound.settings.delFinalRule(index)"
+        <a-divider style="margin:0;"> {{ i18n "pages.outbounds.firewall" }} [[ index + 1 ]]
+          <a-icon type="delete" @click="() => outbound.settings.delFirewallRule(index)"
             style="color: rgb(255, 77, 79); cursor: pointer;"></a-icon>
         </a-divider>
         <a-form-item label='{{ i18n "pages.outbounds.action" }}'>
@@ -1161,7 +1161,8 @@
                     <a-select-option value="">{{ i18n "none" }}</a-select-option>
                     <a-select-option value="reno">reno</a-select-option>
                     <a-select-option value="bbr">bbr</a-select-option>
-                    <a-select-option value="brutal">brutal</a-select-option>
+                    <!-- made for Hysteria; the core refuses it on XHTTP -->
+                    <a-select-option v-if="outbound.stream.network !== 'xhttp'" value="brutal">brutal</a-select-option>
                     <a-select-option value="force-brutal">force-brutal</a-select-option>
                 </a-select>
             </a-form-item>
@@ -1241,15 +1242,29 @@
     </a-form-item>
     <template v-if="outbound.mux.enabled">
         <a-form-item label='{{ i18n "pages.outbounds.concurrency" }}'>
-            <a-input-number v-model.number="outbound.mux.concurrency" :min="-1" :max="1024"></a-input-number>
+            <a-input-number v-model.number="outbound.mux.maxInnerConns" :min="0" :max="1024"></a-input-number>
         </a-form-item>
         <a-form-item label='{{ i18n "pages.outbounds.xudpConcurrency" }}'>
-            <a-input-number v-model.number="outbound.mux.xudpConcurrency" :min="-1" :max="1024"></a-input-number>
+            <a-input-number v-model.number="outbound.mux.xudpMaxInnerConns" :min="0" :max="1024"></a-input-number>
         </a-form-item>
         <a-form-item label='{{ i18n "pages.outbounds.xudpUDP443" }}'>
             <a-select v-model="outbound.mux.xudpProxyUDP443" :dropdown-class-name="themeSwitcher.currentTheme">
-                <a-select-option v-for="c in ['reject', 'allow', 'skip']" :value="c">[[ c ]]</a-select-option>
+                <!-- XDRIVE has no connection outside the mux to skip to -->
+                <a-select-option v-for="c in outbound.stream.network === 'xdrive' ? ['reject', 'allow'] : ['reject', 'allow', 'skip']" :value="c">[[ c ]]</a-select-option>
             </a-select>
+        </a-form-item>
+        <a-form-item v-for="field in ['maxReuseTimes', 'xudpMaxReuseTimes']" :key="field">
+            <template slot="label">
+                <a-tooltip>
+                    <template slot="title">
+                        <span>{{ i18n "pages.outbounds.maxReuseTimesDesc" }}</span>
+                    </template>
+                    <span v-if="field === 'maxReuseTimes'">{{ i18n "pages.outbounds.maxReuseTimes" }}</span>
+                    <span v-else>{{ i18n "pages.outbounds.xudpMaxReuseTimes" }}</span>
+                    <a-icon type="question-circle"></a-icon>
+                </a-tooltip>
+            </template>
+            <a-input-number v-model.number="outbound.mux[field]" :min="0"></a-input-number>
         </a-form-item>
     </template>
 </template>

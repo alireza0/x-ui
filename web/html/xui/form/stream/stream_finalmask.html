@@ -137,7 +137,8 @@
                     <a-select-option value="">{{ i18n "none" }}</a-select-option>
                     <a-select-option value="reno">reno</a-select-option>
                     <a-select-option value="bbr">bbr</a-select-option>
-                    <a-select-option value="brutal">brutal</a-select-option>
+                    <!-- made for Hysteria; the core refuses it on XHTTP -->
+                    <a-select-option v-if="inbound.stream.network !== 'xhttp'" value="brutal">brutal</a-select-option>
                     <a-select-option value="force-brutal">force-brutal</a-select-option>
                 </a-select>
             </a-form-item>

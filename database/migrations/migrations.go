@@ -24,6 +24,7 @@ const (
 	VersionECHQuery  = 18
 	VersionDNSRules  = 19
 	VersionFreedom   = 20
+	VersionCore2612  = 21
 )
 
 type migration struct {
@@ -51,6 +52,7 @@ var registry = []migration{
 	{VersionECHQuery, migrateV018ECHForceQuery},
 	{VersionDNSRules, migrateV019DNSRules},
 	{VersionFreedom, migrateV020Freedom},
+	{VersionCore2612, migrateV021OutboundCore},
 }
 
 func Run(db *gorm.DB) error {

@@ -122,3 +122,53 @@ func TestJsonSubCarriesECHConfigList(t *testing.T) {
 		t.Fatalf("core refuses the outbound: %v\n%s", err, raw)
 	}
 }
+
+// Clients on a core before v26.12.22 read "mux" and newer ones "multiplex", so
+// the subscription carries both.
+func TestJsonSubMultiplex(t *testing.T) {
+	const mux = `{"enabled":true,"concurrency":8,"xudpConcurrency":16,"xudpProxyUDP443":"reject"}`
+	const id = "27848739-7e62-4138-9fd3-098a63964b6b"
+	client := model.Client{ID: id, Email: "alice", Password: "p"}
+	outboundOf := func(mux string, protocol model.Protocol, settings, stream string) map[string]any {
+		t.Helper()
+		service := NewSubJsonService(mux, "", testService())
+		inbound := inboundFor(protocol, settings, stream)
+		inbound.Listen = "127.0.0.1"
+		raw := service.genOutbound(inbound, service.streamData(inbound.StreamSettings), client)
+		var detour conf.OutboundDetourConfig
+		if err := json.Unmarshal(raw, &detour); err != nil {
+			t.Fatalf("core cannot read the outbound: %v", err)
+		}
+		if _, err := detour.Build(); err != nil {
+			t.Fatalf("core rejects the outbound: %v\n%s", err, raw)
+		}
+		var outbound map[string]any
+		if err := json.Unmarshal(raw, &outbound); err != nil {
+			t.Fatal(err)
+		}
+		return outbound
+	}
+	const tcp = `{"network":"tcp","security":"none"}`
+
+	vless := outboundOf(mux, model.VLESS, `{"decryption":"none"}`, tcp)
+	multiplex := mapAt(mapAt(vless, "settings"), "multiplex")
+	if vless["mux"] == nil || multiplex["maxInnerConns"] != float64(8) || multiplex["xudpMaxInnerConns"] != float64(16) || multiplex["xudpProxyUDP443"] != "reject" {
+		t.Errorf("VLESS: mux = %v, multiplex = %v", vless["mux"], multiplex)
+	}
+	trojan := outboundOf(mux, model.Trojan, `{}`, tcp)
+	if _, ok := mapAt(trojan, "settings")["multiplex"]; ok || trojan["mux"] == nil {
+		t.Errorf("Trojan: %v", trojan)
+	}
+	if off := outboundOf("", model.VLESS, `{"decryption":"none"}`, tcp); off["mux"] != nil || mapAt(off, "settings")["multiplex"] != nil {
+		t.Errorf("mux off: %v", off)
+	}
+
+	// an xdrive client cannot skip UDP 443, so the default is used instead
+	xdrive := outboundOf(`{"enabled":true,"concurrency":8,"xudpProxyUDP443":"skip"}`, model.VLESS,
+		`{"decryption":"mlkem768x25519plus.native.600s.EDz4VYDJA5t2ZN-1Fg5ldwBZKNYqFqM67VVOV7fNu3M",
+		  "encryption":"mlkem768x25519plus.native.0rtt.zvlPsO6IctGhuOTjYMH7leY3nEGGEcAUFLGyBELn9m8"}`,
+		`{"network":"xdrive","security":"none","xdriveSettings":{"service":"local","remoteFolder":"/tmp/xdrive"}}`)
+	if mapAt(xdrive, "settings")["multiplex"] != nil || len(mapAt(xdrive, "mux")) != 1 {
+		t.Errorf("XDRIVE: %v", xdrive)
+	}
+}

@@ -125,10 +125,10 @@
                 if (this.outModal.outbound.protocol == Protocols.VLESS && !outModal.outbound.canEnableTlsFlow()) {
                     delete this.outModal.outbound.settings.flow;
                 }
-                // XDRIVE needs mux on the client
-                if (this.outModal.outbound.stream.network === 'xdrive') {
-                    if (!this.outModal.outbound.mux) this.outModal.outbound.mux = new Mux();
-                    this.outModal.outbound.mux.enabled = true;
+                // XDRIVE has no connection outside the mux to skip to
+                const mux = this.outModal.outbound.mux;
+                if (this.outModal.outbound.stream.network === 'xdrive' && mux.xudpProxyUDP443 === 'skip') {
+                    mux.xudpProxyUDP443 = 'reject';
                 }
             },
             canEnableTls() {

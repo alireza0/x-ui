@@ -248,8 +248,8 @@ func (s *ServerService) GetXrayVersions() ([]string, error) {
 	var versions []string
 	for _, release := range releases {
 		versions = append(versions, release.TagName)
-		// Limit: v26.11.9
-		if release.Id <= 438773896 {
+		// Limit: v26.12.22
+		if release.Id <= 493092941 {
 			break
 		}
 	}

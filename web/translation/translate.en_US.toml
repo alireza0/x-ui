@@ -221,7 +221,7 @@
 "obtain" = "Failed to load routing rules"
 
 [pages.outbounds]
-"finalRules" = "Final Rules"
+"firewall" = "Firewall"
 "action" = "Action"
 "blockDelay" = "Block Delay (s)"
 "title" = "Outbounds"
@@ -275,6 +275,9 @@
 "concurrency" = "Concurrency"
 "xudpConcurrency" = "xudp Concurrency"
 "xudpUDP443" = "xudp UDP 443"
+"maxReuseTimes" = "Max Reuse Times"
+"xudpMaxReuseTimes" = "xudp Max Reuse Times"
+"maxReuseTimesDesc" = "How many connections one multiplexed connection serves before a new one is opened. 0 is the default of the core, 1024."
 "pinnedSha256" = "Enter SHA256 fingerprints (base64)"
 "obtain" = "Failed to load outbounds"
 "customResponseData" = "Custom Response"
@@ -555,8 +558,8 @@
 
 [pages.inbounds.stream.xdrive]
 "service" = "Storage Service"
-"serviceDesc" = "Both ends exchange data through this storage and must use the same service and folder. The credentials sit on the client, so use it for self-hosted setups only, and enable mux on the outbound"
-"requirements" = "XDRIVE only works with VLESS encryption (decryption on the inbound, encryption on the outbound), without flow, and with mux enabled on the outbound."
+"serviceDesc" = "Both ends exchange data through this storage and must use the same service and folder. The credentials sit on the client, so use it for self-hosted setups only"
+"requirements" = "XDRIVE only works with VLESS encryption (decryption on the inbound, encryption on the outbound) and without flow. Both ends need the same Xray version: v26.12.22 can not talk to older ones."
 "remoteFolder" = "Remote Folder"
 "remoteFolderDesc" = "Google Drive: the folder ID. Local: a directory path. Template: available as {folder}"
 "secrets" = "Secrets"

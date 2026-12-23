@@ -221,7 +221,7 @@
 "obtain" = "Không thể tải quy tắc định tuyến"
 
 [pages.outbounds]
-"finalRules" = "Final Rules"
+"firewall" = "Tường lửa"
 "action" = "Hành động"
 "blockDelay" = "Block Delay (s)"
 "title" = "Outbounds"
@@ -276,6 +276,9 @@
 "concurrency" = "Đồng thời"
 "xudpConcurrency" = "xudp Đồng thời"
 "xudpUDP443" = "xudp UDP 443"
+"maxReuseTimes" = "Số lần tái sử dụng tối đa"
+"xudpMaxReuseTimes" = "xudp Số lần tái sử dụng tối đa"
+"maxReuseTimesDesc" = "Số kết nối mà một kết nối ghép kênh phục vụ trước khi mở kết nối mới. 0 là mặc định của lõi, 1024."
 "pinnedSha256" = "Nhập SHA256 fingerprint (base64)"
 "customResponseData" = "Phản hồi tùy chỉnh"
 "customResponseDataDesc" = "Base64 của các byte được gửi lại trước khi đóng kết nối, ví dụ một phản hồi HTTP thô"
@@ -555,8 +558,8 @@
 
 [pages.inbounds.stream.xdrive]
 "service" = "Dịch vụ lưu trữ"
-"serviceDesc" = "Hai đầu trao đổi dữ liệu qua kho lưu trữ này và phải dùng cùng dịch vụ và thư mục. Thông tin xác thực nằm ở client nên chỉ dùng cho mục đích tự host. Hãy bật mux ở outbound"
-"requirements" = "XDRIVE chỉ hoạt động với mã hóa VLESS (decryption ở inbound, encryption ở outbound), không có flow và phải bật mux ở outbound."
+"serviceDesc" = "Hai đầu trao đổi dữ liệu qua kho lưu trữ này và phải dùng cùng dịch vụ và thư mục. Thông tin xác thực nằm ở client nên chỉ dùng cho mục đích tự host."
+"requirements" = "XDRIVE chỉ hoạt động với mã hóa VLESS (decryption ở inbound, encryption ở outbound) và không có flow. Hai đầu cần cùng phiên bản Xray: v26.12.22 không kết nối được với bản cũ hơn."
 "remoteFolder" = "Thư mục từ xa"
 "remoteFolderDesc" = "Google Drive: ID thư mục. Local: đường dẫn thư mục. Template: dùng qua {folder}"
 "secrets" = "Khóa bí mật"

@@ -1973,7 +1973,7 @@ class QuicParams extends XrayCommonClass {
     }
 
     // A bandwidth in Mbps from the core's form, such as "1 gbps": its units
-    // count 1024 to the next, and a bare number is in bits, or in Mbps where
+    // count 1000 to the next, and a bare number is in bits, or in Mbps where
     // a share link gives it.
     static getMbpsInt(v, bareUnit = 'bps') {
         if (typeof v === 'number') return v;
@@ -1983,7 +1983,7 @@ class QuicParams extends XrayCommonClass {
         const powers = { b: -2, bps: -2, k: -1, kb: -1, kbps: -1, m: 0, mb: 0, mbps: 0, g: 1, gb: 1, gbps: 1, t: 2, tb: 2, tbps: 2 };
         const power = powers[match[2] || bareUnit];
         if (power === undefined) return 0;
-        return Number((parseFloat(match[1]) * Math.pow(1024, power)).toPrecision(6));
+        return Number((parseFloat(match[1]) * Math.pow(1000, power)).toPrecision(6));
     }
 
     static fromJson(json = {}) {
