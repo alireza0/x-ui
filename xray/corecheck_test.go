@@ -150,6 +150,8 @@ func TestCoreCheckOutbounds(t *testing.T) {
 			kcp(`{"type":"turn","settings":{"servers":[{"server":"turn:turn.example.com:3478?transport=udp","username":"u","password":"p"}]}}`)},
 		{"fragment without length", tcpMask(`{"type":"fragment","settings":{"packets":"tlshello","length":"","delay":"10"}}`),
 			tcpMask(`{"type":"fragment","settings":{"packets":"tlshello","length":"100-200","delay":"10"}}`)},
+		{"PROXY protocol version 3", tcpMask(`{"type":"proxy-protocol","settings":{"version":3}}`),
+			tcpMask(`{"type":"proxy-protocol","settings":{"version":1}}`)},
 		{"firewall delay on an allow rule", `{"protocol":"freedom","tag":"out","settings":{"firewall":[{"action":"allow","port":"53","delay":"1-2"}]}}`,
 			`{"protocol":"freedom","tag":"out","settings":{"firewall":[{"action":"block","port":"53","delay":"1-2","logLevel":"warning"}]}}`},
 		{"firewall reply on an allow rule", `{"protocol":"freedom","tag":"out","settings":{"firewall":[{"action":"allow","port":"53","reply":{"type":"http"}}]}}`,

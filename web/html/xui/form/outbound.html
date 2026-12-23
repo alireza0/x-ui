@@ -856,6 +856,7 @@
                         <a-select-option value="fragment">Fragment</a-select-option>
                         <a-select-option value="sudoku">Sudoku</a-select-option>
                         <a-select-option value="xmc">XMC (Minecraft)</a-select-option>
+                        <a-select-option value="proxy-protocol">PROXY Protocol</a-select-option>
                     </a-select>
                 </a-form-item>
                 <template v-if="mask.type === 'header-custom'">
@@ -889,6 +890,21 @@
                             </template>
                         </template>
                     </template>
+                </template>
+                <template v-if="mask.type === 'proxy-protocol'">
+                    <a-form-item>
+                        <template slot="label">
+                            <a-tooltip>
+                                <template slot="title">
+                                    <span>{{ i18n "pages.inbounds.stream.finalmask.proxyProtocolDesc" }}</span>
+                                </template>
+                                {{ i18n "pages.outbounds.version" }} <a-icon type="question-circle"></a-icon>
+                            </a-tooltip>
+                        </template>
+                        <a-select v-model="mask.settings.version" :dropdown-class-name="themeSwitcher.currentTheme">
+                            <a-select-option v-for="v in [1, 2]" :value="v">v[[ v ]]</a-select-option>
+                        </a-select>
+                    </a-form-item>
                 </template>
                 <template v-if="mask.type === 'xmc'">
                     {{template "form/xmcFields" "mask"}}

@@ -2470,10 +2470,10 @@ class Inbound extends XrayCommonClass {
     getFinalMaskForShare() {
         const fm = this.stream.finalmask?.toJson();
         if (!fm) return undefined;
-        // source IP filters only act on the server
+        // source IP filters and the PROXY header of a relay are the server's own
         for (const key of ['tcp', 'udp']) {
             if (!fm[key]) continue;
-            fm[key] = fm[key].filter(mask => mask.type !== 'filter');
+            fm[key] = fm[key].filter(mask => !['filter', 'proxy-protocol'].includes(mask.type));
             if (fm[key].length === 0) delete fm[key];
         }
         const udpHop = fm.quicParams?.udpHop;

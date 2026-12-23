@@ -248,10 +248,11 @@ func upgradeXDNSSettings(settings map[string]any) bool {
 	return true
 }
 
-// DropFilterMasks removes the "filter" masks from a stream settings map. They
-// only act on an inbound, so share links and subscriptions leave them out
-// rather than hand the server's IP lists to clients.
-func DropFilterMasks(stream map[string]any) {
+// DropServerMasks removes the masks of an inbound that are not for its clients,
+// so share links and subscriptions leave them out: "filter" would hand them the
+// server's IP lists, and "proxy-protocol" reads the header of a relay in front
+// of the inbound, which a client would have to fill in with its own address.
+func DropServerMasks(stream map[string]any) {
 	finalmask, _ := stream["finalmask"].(map[string]any)
 	if finalmask == nil {
 		return
@@ -263,7 +264,7 @@ func DropFilterMasks(stream map[string]any) {
 		}
 		kept := make([]any, 0, len(masks))
 		for _, mask := range masks {
-			if m, _ := mask.(map[string]any); m["type"] != "filter" {
+			if m, _ := mask.(map[string]any); m["type"] != "filter" && m["type"] != "proxy-protocol" {
 				kept = append(kept, mask)
 			}
 		}

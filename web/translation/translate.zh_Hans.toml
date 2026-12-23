@@ -537,6 +537,7 @@
 "turnIdle" = "空闲超时（秒）"
 "turnNoChannelBind" = "禁用 Channel Bind"
 "turnNoChannelBindDesc" = "所有数据包都通过 Send/Data indication 发送，适用于 channel binding 不可用的中继。每个数据包的开销更大。"
+"proxyProtocolDesc" = "在每个 TCP 连接之前发送所连接客户端的地址，用于需要 PROXY protocol 的服务器。请将其放在列表最后，使该头部最先发送。"
 "mkcpHeader" = "伪装头"
 "mkcpPasswordDesc" = "设置后使用 AES-128-GCM 加密；留空则为 mKCP 原始格式"
 "xmcProfiles" = "Minecraft 档案"

@@ -537,6 +537,7 @@
 "turnIdle" = "Thời gian chờ nhàn rỗi (giây)"
 "turnNoChannelBind" = "Không dùng Channel Bind"
 "turnNoChannelBindDesc" = "Gửi mọi gói bằng Send/Data indication, cho các relay có channel binding không hoạt động. Tốn thêm dung lượng cho mỗi gói."
+"proxyProtocolDesc" = "Gửi địa chỉ của client đang kết nối trước mỗi kết nối TCP, cho máy chủ yêu cầu PROXY protocol. Hãy để ở cuối danh sách để header được gửi đi đầu tiên."
 "mkcpHeader" = "Header"
 "mkcpPasswordDesc" = "Đặt để mã hóa bằng AES-128-GCM; để trống cho định dạng mKCP gốc"
 "xmcProfiles" = "Hồ sơ Minecraft"

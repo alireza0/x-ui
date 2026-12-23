@@ -537,6 +537,7 @@
 "turnIdle" = "مهلت بیکاری (ثانیه)"
 "turnNoChannelBind" = "بدون Channel Bind"
 "turnNoChannelBindDesc" = "همه بسته‌ها با Send/Data indication فرستاده می‌شوند، برای رله‌هایی که channel binding در آن‌ها کار نمی‌کند. سربار هر بسته بیشتر می‌شود."
+"proxyProtocolDesc" = "آدرس کلاینت متصل را پیش از هر اتصال TCP می‌فرستد، برای سروری که انتظار PROXY protocol دارد. آن را آخر لیست نگه دارید تا هدر اولین چیزی باشد که فرستاده می‌شود."
 "mkcpHeader" = "هدر"
 "mkcpPasswordDesc" = "برای رمزنگاری AES-128-GCM مقدار بدهید؛ برای قالب اصلی mKCP خالی بگذارید"
 "xmcProfiles" = "پروفایل‌های Minecraft"

@@ -214,19 +214,19 @@ func TestUpgradeXDNSMasksKeepsNewSchema(t *testing.T) {
 	}
 }
 
-func TestDropFilterMasks(t *testing.T) {
+func TestDropServerMasks(t *testing.T) {
 	stream := streamFrom(t, `{"finalmask":{
-		"tcp":[{"type":"filter","settings":{"allowedSourceIPs":["10.0.0.0/8"]}}],
+		"tcp":[{"type":"filter","settings":{"allowedSourceIPs":["10.0.0.0/8"]}},{"type":"proxy-protocol"}],
 		"udp":[{"type":"filter"},{"type":"salamander","settings":{"password":"x"}}],
 		"quicParams":{"congestion":"bbr"}}}`)
-	DropFilterMasks(stream)
+	DropServerMasks(stream)
 	want := streamFrom(t, `{"finalmask":{"udp":[{"type":"salamander","settings":{"password":"x"}}],"quicParams":{"congestion":"bbr"}}}`)
 	if !reflect.DeepEqual(stream, want) {
 		t.Fatalf("got %v, want %v", stream, want)
 	}
 
 	only := streamFrom(t, `{"network":"tcp","finalmask":{"tcp":[{"type":"filter"}]}}`)
-	DropFilterMasks(only)
+	DropServerMasks(only)
 	if !reflect.DeepEqual(only, streamFrom(t, `{"network":"tcp"}`)) {
 		t.Fatalf("an empty finalmask was left behind: %v", only)
 	}

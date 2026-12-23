@@ -537,6 +537,7 @@
 "turnIdle" = "Таймаут простоя (с)"
 "turnNoChannelBind" = "Без Channel Bind"
 "turnNoChannelBindDesc" = "Каждый пакет передаётся в Send/Data indication, для релеев, на которых не работает channel binding. Увеличивает накладные расходы на пакет."
+"proxyProtocolDesc" = "Передаёт адрес подключившегося клиента перед каждым TCP-соединением, для сервера, который ожидает PROXY protocol. Оставьте последним в списке, чтобы заголовок отправлялся первым."
 "mkcpHeader" = "Заголовок"
 "mkcpPasswordDesc" = "Задайте для шифрования AES-128-GCM; оставьте пустым для исходного формата mKCP"
 "xmcProfiles" = "Профили Minecraft"

@@ -1387,6 +1387,8 @@ class TcpMask extends CommonClass {
                     servers: rounds(settings.servers),
                     errors: rounds(settings.errors),
                 };
+            case 'proxy-protocol':
+                return { version: settings.version || 2 };
             case 'xmc':
                 // Both ends need the same profiles; the client logs in with a
                 // random one of them. "hostname" is only what the client puts
@@ -1921,8 +1923,12 @@ class StreamSettings extends CommonClass {
         }
     }
 
+    // The core writes the PROXY header through the masks behind it in the list,
+    // so a new mask goes in front of a header that is last, first on the wire.
     addTcpMask(type = 'header-custom') {
-        this.finalmask.tcp.push(new TcpMask(type));
+        const tcp = this.finalmask.tcp;
+        const at = tcp[tcp.length - 1]?.type === 'proxy-protocol' ? tcp.length - 1 : tcp.length;
+        tcp.splice(at, 0, new TcpMask(type));
     }
 
     delTcpMask(index) {

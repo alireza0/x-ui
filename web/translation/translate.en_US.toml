@@ -537,6 +537,7 @@
 "turnIdle" = "Idle Timeout (s)"
 "turnNoChannelBind" = "No Channel Bind"
 "turnNoChannelBindDesc" = "Wraps every packet in Send/Data indications, for relays whose channel binding does not work. Costs more overhead per packet."
+"proxyProtocolDesc" = "Sends the address of the connecting client ahead of every TCP connection, for a server that expects the PROXY protocol. Keep it last in the list, so that the header is the first thing on the wire."
 "mkcpHeader" = "Header"
 "mkcpPasswordDesc" = "Set it to encrypt with AES-128-GCM; leave it empty for the original mKCP format"
 "xmcProfiles" = "Minecraft Profiles"

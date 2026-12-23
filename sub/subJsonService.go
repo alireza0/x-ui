@@ -227,7 +227,7 @@ func (s *SubJsonService) streamData(stream string) map[string]any {
 	delete(streamSettings, "sockopt")
 	xray.MoveUDPHopToMask(streamSettings)
 	xray.SortUDPMasks(streamSettings)
-	xray.DropFilterMasks(streamSettings)
+	xray.DropServerMasks(streamSettings)
 
 	// remove proxy protocol
 	network, _ := streamSettings["network"].(string)
