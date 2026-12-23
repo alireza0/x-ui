@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/xtls/xray-core/infra/conf"
+	"github.com/xtls/xray-core/transport/internet/finalmask/xdns"
 	"golang.org/x/net/idna"
 )
 
@@ -337,7 +338,7 @@ func FixXDNSNames(stream map[string]any) bool {
 			names, _ := mapOf(domain)["names"].([]any)
 			for i, name := range names {
 				if name, ok := name.(string); ok {
-					if fixed := dnsName(name); fixed != name {
+					if fixed := dnsName(name, mapOf(domain)); fixed != name {
 						names[i] = fixed
 						changed = true
 					}
@@ -353,28 +354,33 @@ func FixXDNSNames(stream map[string]any) bool {
 	return changed
 }
 
-// dnsName returns the name as it is when the core takes it.
-func dnsName(name string) string {
-	ascii, err := idna.ToASCII(name)
-	if err != nil {
+// dnsName returns the name as it is when the core takes it within the domain's
+// limits, else with its long parts cut, else a reserved name that is nobody's.
+func dnsName(name string, domain map[string]any) string {
+	limit := func(key string, unset int) int {
+		if value, _ := domain[key].(float64); value > 0 {
+			return int(value)
+		}
+		return unset
+	}
+	taken := func(name string) bool {
+		_, err := xdns.NewDomain(name, limit("lenLimit", 255), limit("labelLimit", maxDNSLabel), []uint16{16}, 0, "")
+		return err == nil
+	}
+	if taken(name) {
 		return name
 	}
-	ascii = strings.Trim(ascii, ".")
-	if ascii == "" {
-		return "invalid" // reserved, belongs to nobody
-	}
-	labels := strings.Split(ascii, ".")
-	long := false
-	for i, label := range labels {
-		if len(label) > maxDNSLabel {
-			labels[i] = label[:maxDNSLabel]
-			long = true
+	if ascii, err := idna.ToASCII(name); err == nil {
+		labels := strings.Split(strings.Trim(ascii, "."), ".")
+		for i, label := range labels {
+			labels[i] = label[:min(len(label), maxDNSLabel)]
+		}
+		// cutting the encoded form of other scripts can leave a broken one
+		if cut := strings.Join(labels, "."); taken(cut) {
+			return cut
 		}
 	}
-	if !long {
-		return name
-	}
-	return strings.Join(labels, ".")
+	return "invalid"
 }
 
 func replaceBrutal(quic map[string]any) bool {

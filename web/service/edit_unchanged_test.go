@@ -12,8 +12,6 @@ import (
 	"github.com/alireza0/x-ui/database"
 	"github.com/alireza0/x-ui/database/model"
 	"github.com/alireza0/x-ui/xray"
-
-	"gorm.io/gorm"
 )
 
 const editTestID = "11111111-2222-3333-4444-555555555555"
@@ -355,6 +353,100 @@ func TestResetAllClientTraffics(t *testing.T) {
 	}
 }
 
+// failCommits keeps a reader on the database, next to which a commit gives up,
+// here after a moment instead of five seconds, until release is called.
+func failCommits(t *testing.T) (release func()) {
+	t.Helper()
+	var file string
+	if err := database.GetDB().Raw("SELECT file FROM pragma_database_list WHERE name = 'main'").Scan(&file).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := database.InitDB(file + "?_busy_timeout=300"); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := database.GetDB().DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := reader.Query("SELECT id FROM client_traffics UNION ALL SELECT id FROM inbounds")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows.Next()
+	return func() { rows.Close() }
+}
+
+// An edit that reached the core and then was not saved is an error, and the core
+// has to be restarted even though its config is the one it was started with.
+func TestEditThatIsNotSaved(t *testing.T) {
+	for name, edit := range map[string]func(service *InboundService, inbound *model.Inbound) error{
+		"client": func(service *InboundService, inbound *model.Inbound) error {
+			_, err := service.UpdateInboundClient(&model.Inbound{Id: inbound.Id,
+				Settings: `{"clients":[{"id":"11111111-2222-3333-4444-555555555556","email":"alice","enable":true}]}`}, editTestID)
+			return err
+		},
+		"inbound": func(service *InboundService, inbound *model.Inbound) error {
+			edited := *inbound
+			edited.Port = 1002
+			_, _, err := service.UpdateInbound(&edited)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inbound := seedEditInbound(t)
+			fake := startFakeCore(t, map[string][]string{inbound.Tag: {"alice"}})
+			t.Cleanup(func() {
+				isCoreOutOfStep.Store(false)
+				isNeedXrayRestart.Store(false)
+			})
+			isCoreOutOfStep.Store(false)
+			isNeedXrayRestart.Store(false)
+			release := failCommits(t)
+			err := edit(&InboundService{}, inbound)
+			release()
+			if err == nil {
+				t.Fatal("reported as saved")
+			}
+			if len(fake.took()) == 0 {
+				t.Fatal("the edit did not reach the core, so this tests nothing")
+			}
+			if !isCoreOutOfStep.Load() || !isNeedXrayRestart.Load() {
+				t.Error("no restart was asked for")
+			}
+		})
+	}
+}
+
+// A reset gives nothing to a client whose time is over.
+func TestResetAllClientTrafficsLeavesOutExpired(t *testing.T) {
+	inbound := seedEditInbound(t)
+	db := database.GetDB()
+	now := time.Now().UnixMilli()
+	clients := []string{}
+	for email, expiry := range map[string]int64{"never": 0, "afterfirstuse": -86400000, "later": now + 3600000, "over": now - 1000} {
+		clients = append(clients, `{"id":"`+editTestID+`","email":"`+email+`","enable":true}`)
+		if err := db.Create(&xray.ClientTraffic{InboundId: inbound.Id, Email: email, Up: 5, Total: 1, ExpiryTime: expiry}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Model(inbound).Update("settings", `{"clients":[`+strings.Join(clients, ",")+`],"decryption":"none"}`).Error; err != nil {
+		t.Fatal(err)
+	}
+	fake := startFakeCore(t, map[string][]string{inbound.Tag: {}})
+	if needRestart, err := (&InboundService{}).ResetAllClientTraffics(-1); err != nil || needRestart {
+		t.Fatalf("needRestart = %v, err = %v", needRestart, err)
+	}
+	got := fake.users(inbound.Tag)
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"afterfirstuse", "later", "never"}) {
+		t.Errorf("clients in the core = %v", got)
+	}
+	var over xray.ClientTraffic
+	if err := db.Where("email = ?", "over").First(&over).Error; err != nil || over.Enable || over.Up != 0 {
+		t.Errorf("the expired client: %+v, %v", over, err)
+	}
+}
+
 // A reset that is not saved must not leave the client in the core, where nothing
 // would stop it any more.
 func TestResetAllClientTrafficsTakenBack(t *testing.T) {
@@ -364,21 +456,11 @@ func TestResetAllClientTrafficsTakenBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake := startFakeCore(t, map[string][]string{inbound.Tag: {}})
-
-	// a reader keeps the commit waiting until it gives up
-	reader, err := db.Session(&gorm.Session{PrepareStmt: false}).DB()
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows, err := reader.Query("SELECT id FROM client_traffics UNION ALL SELECT id FROM inbounds")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows.Next()
-	_, err = (&InboundService{}).ResetAllClientTraffics(-1)
-	rows.Close()
+	release := failCommits(t)
+	_, err := (&InboundService{}).ResetAllClientTraffics(-1)
+	release()
 	if err == nil {
-		t.Skip("the commit went through next to a reader")
+		t.Fatal("the commit went through next to a reader")
 	}
 	if fake.has(inbound.Tag, "alice") {
 		t.Errorf("the client stayed in the core: %v", fake.took())
@@ -427,5 +509,87 @@ func TestResetAllClientTrafficsNextToOtherRequests(t *testing.T) {
 	}
 	if changes := fake.took(); len(changes) != len(clients) {
 		t.Fatalf("%d of %d clients reached the core", len(changes), len(clients))
+	}
+}
+
+// A changed inbound is added to the running core anew. Clients that are switched
+// off or have run out must not come back with it.
+func TestChangedInboundLeavesOutDisabledClients(t *testing.T) {
+	inbound := seedEditInbound(t)
+	db := database.GetDB()
+	client := func(email, enable string) string {
+		return `{"id":"` + editTestID[:35] + strconv.Itoa(len(email)) + `","email":"` + email + `","enable":` + enable + `}`
+	}
+	settings := `{"clients":[` + strings.Join([]string{client("alice", "true"), client("off", "false"), client("ranout", "true"), client("expires", "true")}, ",") + `],"decryption":"none"}`
+	if err := db.Model(inbound).Update("settings", settings).Error; err != nil {
+		t.Fatal(err)
+	}
+	for email, enable := range map[string]bool{"off": false, "ranout": false, "expires": true} {
+		if err := db.Create(&xray.ClientTraffic{InboundId: inbound.Id, Email: email, Enable: enable}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	fake := startFakeCore(t, map[string][]string{inbound.Tag: {"alice", "expires"}})
+	service := &InboundService{}
+	edited, err := service.GetInbound(inbound.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited.Port = 1002
+
+	// the traffic job is just disabling one more
+	job := db.Begin()
+	if err := job.Model(xray.ClientTraffic{}).Where("email = ?", "expires").Update("enable", false).Error; err != nil {
+		t.Fatal(err)
+	}
+	committed := make(chan error, 1)
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		committed <- job.Commit().Error
+	}()
+	_, needRestart, err := service.UpdateInbound(edited)
+	if commitErr := <-committed; commitErr != nil {
+		t.Fatal(commitErr)
+	}
+	if err != nil || needRestart {
+		t.Fatalf("UpdateInbound: needRestart = %v, err = %v", needRestart, err)
+	}
+	if got := fake.users("inbound-1002"); !slices.Equal(got, []string{"alice"}) {
+		t.Errorf("clients in the core = %v", got)
+	}
+	if edited, err = service.GetInbound(inbound.Id); err != nil || edited.Port != 1002 || !strings.Contains(edited.Settings, "ranout") {
+		t.Errorf("stored: %+v, %v", edited, err)
+	}
+
+	added, needRestart, err := service.AddInbound(&model.Inbound{UserId: 1, Port: 1003, Tag: "inbound-1003", Protocol: model.VLESS, Enable: true,
+		Settings: `{"clients":[` + client("new", "true") + `,` + client("newoff", "false") + `],"decryption":"none"}`})
+	if err != nil || needRestart {
+		t.Fatalf("AddInbound: needRestart = %v, err = %v", needRestart, err)
+	}
+	if got := fake.users("inbound-1003"); !slices.Equal(got, []string{"new"}) || !strings.Contains(added.Settings, "newoff") {
+		t.Errorf("clients in the core = %v, stored %s", got, added.Settings)
+	}
+}
+
+// Without an enabled user such a server would serve anyone with its own key.
+func TestChangedShadowsocks2022WithoutUsersStaysOut(t *testing.T) {
+	inbound := seedEditInbound(t)
+	if err := database.GetDB().Model(inbound).Updates(map[string]any{"protocol": "shadowsocks",
+		"settings": `{"method":"2022-blake3-aes-128-gcm","password":"c2VydmVyLWtleS0xNmJ5dA==","network":"tcp,udp",
+			"clients":[{"email":"alice","password":"dXNlci1rZXktMTZieXRlcw==","enable":false}]}`}).Error; err != nil {
+		t.Fatal(err)
+	}
+	fake := startFakeCore(t, map[string][]string{inbound.Tag: {}})
+	service := &InboundService{}
+	edited, err := service.GetInbound(inbound.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited.Port = 1002
+	if _, needRestart, err := service.UpdateInbound(edited); err != nil || needRestart {
+		t.Fatalf("UpdateInbound: needRestart = %v, err = %v", needRestart, err)
+	}
+	if changes := fake.took(); !slices.Equal(changes, []string{"remove inbound-1001"}) {
+		t.Errorf("changes in the core: %v", changes)
 	}
 }

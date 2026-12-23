@@ -2,9 +2,12 @@ package xray
 
 import (
 	"encoding/json"
+	"math/rand/v2"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/xtls/xray-core/transport/internet/finalmask/xdns"
 )
 
 func sameJSON(t *testing.T, got, want string) bool {
@@ -175,6 +178,19 @@ func TestFixXDNSNames(t *testing.T) {
 		domain := mapOf(after["finalmask"])["udp"].([]any)[0].(map[string]any)["settings"].(map[string]any)["domains"].([]any)[0].(map[string]any)
 		if got := domain["names"].([]any)[0]; want != "" && got != want {
 			t.Errorf("%q became %q", name, got)
+		}
+	}
+	// long labels of other scripts, whose encoded form does not survive every cut
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 400 {
+		label := make([]rune, 15+random.IntN(40))
+		first := []rune{0x0627, 0x4e00, 0x1f300, 0x00e0}[random.IntN(4)]
+		for i := range label {
+			label[i] = first + rune(random.IntN(30))
+		}
+		fixed := dnsName(string(label)+".example", nil)
+		if _, err := xdns.NewDomain(fixed, 255, 63, []uint16{16}, 0, ""); err != nil {
+			t.Fatalf("%q became %q: %v", string(label), fixed, err)
 		}
 	}
 	download := streamFrom(t, `{"network":"xhttp","xhttpSettings":{"extra":{"downloadSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"domains":[{"names":["."]}]}}]}}}}}`)

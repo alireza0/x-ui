@@ -20,6 +20,7 @@ var (
 	p                 *xray.Process
 	lock              sync.Mutex
 	isNeedXrayRestart atomic.Bool
+	isCoreOutOfStep   atomic.Bool
 	result            string
 )
 
@@ -270,13 +271,14 @@ func (s *XrayService) RestartXray(isForce bool) error {
 	}
 
 	if p != nil && p.IsRunning() {
-		if !isForce && p.GetConfig().Equals(xrayConfig) {
+		if !isForce && !isCoreOutOfStep.Load() && p.GetConfig().Equals(xrayConfig) {
 			logger.Debug("It does not need to restart xray")
 			return nil
 		}
 		p.Stop()
 	}
 
+	isCoreOutOfStep.Store(false)
 	p = xray.NewProcess(xrayConfig)
 	result = ""
 	err = p.Start()
@@ -298,6 +300,13 @@ func (s *XrayService) StopXray() error {
 }
 
 func (s *XrayService) SetToNeedRestart() {
+	isNeedXrayRestart.Store(true)
+}
+
+// restartOutOfStep asks for a restart that is not skipped for an equal config:
+// the core was given a change that then was not saved.
+func restartOutOfStep() {
+	isCoreOutOfStep.Store(true)
 	isNeedXrayRestart.Store(true)
 }
 

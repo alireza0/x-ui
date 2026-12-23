@@ -54,6 +54,12 @@ func (f *fakeCore) took() []string {
 	return changes
 }
 
+func (f *fakeCore) users(tag string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.inbounds[tag])
+}
+
 func (f *fakeCore) has(tag, email string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -87,7 +93,15 @@ func (f *fakeCore) AddInbound(_ context.Context, request *command.AddInboundRequ
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.changes = append(f.changes, "add "+request.Inbound.Tag)
-	f.inbounds[request.Inbound.Tag] = nil
+	emails := []string{}
+	if settings, err := request.Inbound.ProxySettings.GetInstance(); err == nil {
+		if vless, ok := settings.(interface{ GetUsers() []*protocol.User }); ok {
+			for _, user := range vless.GetUsers() {
+				emails = append(emails, user.Email)
+			}
+		}
+	}
+	f.inbounds[request.Inbound.Tag] = emails
 	return &command.AddInboundResponse{}, nil
 }
 

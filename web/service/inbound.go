@@ -275,12 +275,7 @@ func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, boo
 	needRestart := false
 	if inbound.Enable {
 		s.xrayApi.Init(p.GetAPIAddr())
-		inboundJson, err1 := json.MarshalIndent(inbound.GenXrayInboundConfig(), "", "  ")
-		if err1 != nil {
-			logger.Debug("Unable to marshal inbound config:", err1)
-		}
-
-		err1 = s.xrayApi.AddInbound(inboundJson)
+		err1 := s.addToCore(*inbound)
 		if err1 == nil {
 			logger.Debug("New inbound added by api:", inbound.Tag)
 		} else {
@@ -349,7 +344,7 @@ func (s *InboundService) GetInbound(id int) (*model.Inbound, error) {
 	return inbound, nil
 }
 
-func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, bool, error) {
+func (s *InboundService) UpdateInbound(inbound *model.Inbound) (_ *model.Inbound, needRestart bool, err error) {
 	exist, err := s.checkPortExist(inbound, inbound.Id)
 	if err != nil {
 		return inbound, false, err
@@ -386,14 +381,23 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 	db := database.GetDB()
 	tx := db.Begin()
 
+	coreChanged := false
 	defer func() {
 		if err != nil {
 			tx.Rollback()
 		} else {
-			tx.Commit()
+			err = tx.Commit().Error
+		}
+		if err != nil && coreChanged {
+			restartOutOfStep()
 		}
 	}()
 
+	// first, so that everything read below is what a running traffic job left
+	enabled, err := stillEnabled(tx, model.Inbound{}, "id = ?", oldInbound.Id)
+	if err != nil {
+		return inbound, false, err
+	}
 	err = s.updateClientTraffics(tx, oldInbound, inbound)
 	if err != nil {
 		return inbound, false, err
@@ -418,36 +422,28 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 		oldInbound.Tag = fmt.Sprintf("inbound-%v:%v", inbound.Listen, inbound.Port)
 	}
 
-	needRestart := false
 	// removing an inbound closes its connections, so an edit the core does not
 	// see, such as a new remark or quota, leaves it running
-	unchanged := before.Enable && inbound.Enable && sameCoreInbound(&before, oldInbound)
-	if unchanged {
-		unchanged, err = stillEnabled(tx, model.Inbound{}, "id = ?", oldInbound.Id)
-		if err != nil {
-			return inbound, false, err
-		}
-	}
+	unchanged := enabled && before.Enable && inbound.Enable && sameCoreInbound(&before, oldInbound)
 	if unchanged && coreHas(func(api *xray.XrayAPI) (bool, error) { return api.HasInbound(tag) }) {
 		logger.Debug("Inbound unchanged for the core:", tag)
 	} else {
+		coreChanged = true
 		s.xrayApi.Init(p.GetAPIAddr())
 		if s.xrayApi.DelInbound(tag) == nil {
 			logger.Debug("Old inbound deleted by api:", tag)
 		}
 		if inbound.Enable {
-			inboundJson, err2 := json.MarshalIndent(oldInbound.GenXrayInboundConfig(), "", "  ")
-			if err2 != nil {
-				logger.Debug("Unable to marshal updated inbound config:", err2)
-				needRestart = true
+			updated := *oldInbound
+			err2 := tx.Where("inbound_id = ?", oldInbound.Id).Find(&updated.ClientStats).Error
+			if err2 == nil {
+				err2 = s.addToCore(updated)
+			}
+			if err2 == nil {
+				logger.Debug("Updated inbound added by api:", oldInbound.Tag)
 			} else {
-				err2 = s.xrayApi.AddInbound(inboundJson)
-				if err2 == nil {
-					logger.Debug("Updated inbound added by api:", oldInbound.Tag)
-				} else {
-					logger.Debug("Unable to update inbound by api:", err2)
-					needRestart = true
-				}
+				logger.Debug("Unable to update inbound by api:", err2)
+				needRestart = true
 			}
 		}
 		s.xrayApi.Close()
@@ -464,6 +460,21 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 		ipLimitRemovedEmails(oldClients, newClients),
 	)
 	return inbound, needRestart, tx.Save(oldInbound).Error
+}
+
+// addToCore gives the running core an inbound as a restart would: without the
+// clients that are switched off or, by its ClientStats, have run out. The API
+// has to be connected.
+func (s *InboundService) addToCore(inbound model.Inbound) error {
+	config, include, err := coreInbound(&inbound)
+	if err != nil || !include {
+		return err
+	}
+	raw, err := json.Marshal(config)
+	if err != nil {
+		return err
+	}
+	return s.xrayApi.AddInbound(raw)
 }
 
 func (s *InboundService) updateClientTraffics(tx *gorm.DB, oldInbound *model.Inbound, newInbound *model.Inbound) error {
@@ -755,7 +766,7 @@ func (s *InboundService) DelInboundClient(inboundId int, clientId string) (bool,
 	return needRestart, err
 }
 
-func (s *InboundService) UpdateInboundClient(data *model.Inbound, clientId string) (bool, error) {
+func (s *InboundService) UpdateInboundClient(data *model.Inbound, clientId string) (needRestart bool, err error) {
 	clients, err := s.GetClients(data)
 	if err != nil {
 		return false, err
@@ -847,11 +858,15 @@ func (s *InboundService) UpdateInboundClient(data *model.Inbound, clientId strin
 	db := database.GetDB()
 	tx := db.Begin()
 
+	coreChanged := false
 	defer func() {
 		if err != nil {
 			tx.Rollback()
 		} else {
-			tx.Commit()
+			err = tx.Commit().Error
+		}
+		if err != nil && coreChanged {
+			restartOutOfStep()
 		}
 	}()
 
@@ -884,12 +899,12 @@ func (s *InboundService) UpdateInboundClient(data *model.Inbound, clientId strin
 			return false, err
 		}
 	}
-	needRestart := false
 	if unchanged {
 		// removing a user closes its connections, so an edit the core does not
 		// see, such as a new quota or expiry, leaves it alone
 		logger.Debug("Client unchanged for the core:", oldEmail)
 	} else if len(oldEmail) > 0 {
+		coreChanged = true
 		s.xrayApi.Init(p.GetAPIAddr())
 		if oldClients[clientIndex].Enable {
 			var onlineIPs []string
@@ -1451,18 +1466,23 @@ func (s *InboundService) ResetAllClientTraffics(id int) (needRestart bool, err e
 		}
 		return tx.Model(xray.ClientTraffic{}).Where("inbound_id = ?", id)
 	}
+	now := time.Now().UnixMilli()
 	// the write comes first, so that this waits for a running traffic job
 	if err = rows().Updates(map[string]interface{}{"up": 0, "down": 0}).Error; err != nil {
 		return false, err
 	}
+	// an expired client gets nothing from a reset
+	ranOut := func() *gorm.DB {
+		return rows().Where("enable = ? AND (expiry_time <= 0 OR expiry_time > ?)", false, now)
+	}
 	var disabled []xray.ClientTraffic
-	if err = rows().Where("enable = ?", false).Find(&disabled).Error; err != nil {
+	if err = ranOut().Find(&disabled).Error; err != nil {
 		return false, err
 	}
 	if len(disabled) == 0 {
 		return false, nil
 	}
-	if err = rows().Where("enable = ?", false).Update("enable", true).Error; err != nil {
+	if err = ranOut().Update("enable", true).Error; err != nil {
 		return false, err
 	}
 	users, err := s.usersToEnable(tx, disabled)
