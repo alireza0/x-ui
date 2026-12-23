@@ -1,8 +1,10 @@
 package service
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -378,6 +380,7 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 	}
 
 	tag := oldInbound.Tag
+	before := *oldInbound
 
 	db := database.GetDB()
 	tx := db.Begin()
@@ -415,26 +418,32 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 	}
 
 	needRestart := false
-	s.xrayApi.Init(p.GetAPIAddr())
-	if s.xrayApi.DelInbound(tag) == nil {
-		logger.Debug("Old inbound deleted by api:", tag)
-	}
-	if inbound.Enable {
-		inboundJson, err2 := json.MarshalIndent(oldInbound.GenXrayInboundConfig(), "", "  ")
-		if err2 != nil {
-			logger.Debug("Unable to marshal updated inbound config:", err2)
-			needRestart = true
-		} else {
-			err2 = s.xrayApi.AddInbound(inboundJson)
-			if err2 == nil {
-				logger.Debug("Updated inbound added by api:", oldInbound.Tag)
-			} else {
-				logger.Debug("Unable to update inbound by api:", err2)
+	// removing an inbound closes its connections, so an edit the core does not
+	// see, such as a new remark or quota, leaves it running
+	if before.Enable && inbound.Enable && sameCoreInbound(&before, oldInbound) {
+		logger.Debug("Inbound unchanged for the core:", tag)
+	} else {
+		s.xrayApi.Init(p.GetAPIAddr())
+		if s.xrayApi.DelInbound(tag) == nil {
+			logger.Debug("Old inbound deleted by api:", tag)
+		}
+		if inbound.Enable {
+			inboundJson, err2 := json.MarshalIndent(oldInbound.GenXrayInboundConfig(), "", "  ")
+			if err2 != nil {
+				logger.Debug("Unable to marshal updated inbound config:", err2)
 				needRestart = true
+			} else {
+				err2 = s.xrayApi.AddInbound(inboundJson)
+				if err2 == nil {
+					logger.Debug("Updated inbound added by api:", oldInbound.Tag)
+				} else {
+					logger.Debug("Unable to update inbound by api:", err2)
+					needRestart = true
+				}
 			}
 		}
+		s.xrayApi.Close()
 	}
-	s.xrayApi.Close()
 
 	syncInbound := *oldInbound
 	syncInbound.Enable = inbound.Enable
@@ -838,6 +847,11 @@ func (s *InboundService) UpdateInboundClient(data *model.Inbound, clientId strin
 		}
 	}()
 
+	// read before the update below enables the traffic row of an expired client,
+	// which the core does not have
+	unchanged := oldInbound.Enable && sameCoreClient(oldSettings, &oldClients[clientIndex], &clients[0]) &&
+		clientTrafficEnabled(tx, oldEmail)
+
 	if len(clients[0].Email) > 0 {
 		if len(oldEmail) > 0 {
 			err = s.UpdateClientStat(tx, oldEmail, &clients[0])
@@ -854,7 +868,11 @@ func (s *InboundService) UpdateInboundClient(data *model.Inbound, clientId strin
 		}
 	}
 	needRestart := false
-	if len(oldEmail) > 0 {
+	if unchanged {
+		// removing a user closes its connections, so an edit the core does not
+		// see, such as a new quota or expiry, leaves it alone
+		logger.Debug("Client unchanged for the core:", oldEmail)
+	} else if len(oldEmail) > 0 {
 		s.xrayApi.Init(p.GetAPIAddr())
 		if oldClients[clientIndex].Enable {
 			var onlineIPs []string
@@ -1636,6 +1654,44 @@ func checkInboundForCore(inbound *model.Inbound) error {
 		return err
 	}
 	return xray.CheckInboundForCore(config)
+}
+
+// sameCoreInbound reports whether the core gets the same config from both
+// inbounds.
+func sameCoreInbound(a, b *model.Inbound) bool {
+	configs := [2]any{}
+	for i, inbound := range []*model.Inbound{a, b} {
+		probe := *inbound
+		config, _, err := coreInbound(&probe)
+		if err != nil {
+			return false
+		}
+		// decoded, since the same settings can be stored in another layout
+		raw, err := json.Marshal(config)
+		if err != nil || json.Unmarshal(raw, &configs[i]) != nil {
+			return false
+		}
+	}
+	return reflect.DeepEqual(configs[0], configs[1])
+}
+
+// sameCoreClient reports whether the core has the same user from both clients
+// and has it at all. settings is the inbound's decoded settings.
+func sameCoreClient(settings map[string]interface{}, a, b *model.Client) bool {
+	if !a.Enable || !b.Enable || a.Email == "" {
+		return false
+	}
+	old, err1 := json.Marshal(xrayUserPayload(settings, a))
+	updated, err2 := json.Marshal(xrayUserPayload(settings, b))
+	return err1 == nil && err2 == nil && bytes.Equal(old, updated)
+}
+
+// clientTrafficEnabled reports whether a client is still within its quota and
+// expiry; one that is not has been removed from the core.
+func clientTrafficEnabled(tx *gorm.DB, email string) bool {
+	var count int64
+	err := tx.Model(xray.ClientTraffic{}).Where("email = ? AND enable = ?", email, true).Count(&count).Error
+	return err == nil && count > 0
 }
 
 // clientOf reads a client as stored in an inbound's settings.
