@@ -67,8 +67,8 @@ func MoveUDPHopToMask(stream map[string]any) bool {
 
 // udpMaskOrder ranks a UDP mask for SortUDPMasks. Xray-core reverses the
 // "udp" list, so its last entry wraps the raw socket and the first one is the
-// outermost layer. A mask that opens its own sockets (udphop, xicmp) is only
-// accepted last. xDNS sends through resolver sockets of its own on the client
+// outermost layer. A mask that opens its own sockets (udphop, xicmp, turn) is
+// only accepted last. xDNS sends through resolver sockets of its own on the client
 // and drops the connection it is handed, so whatever sits after it is lost on
 // the client but still expected by the server. Realm sends STUN and hole
 // punching through the socket it wraps. Everything else keeps its order in
@@ -76,7 +76,7 @@ func MoveUDPHopToMask(stream map[string]any) bool {
 func udpMaskOrder(mask any) int {
 	m, _ := mask.(map[string]any)
 	switch m["type"] {
-	case "udphop", "xicmp":
+	case "udphop", "xicmp", "turn":
 		return 3
 	case "xdns":
 		return 2

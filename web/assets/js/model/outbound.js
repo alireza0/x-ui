@@ -993,6 +993,15 @@ class UdpMask extends CommonClass {
                     remoteIPs: settings.remoteIPs || [],
                     remotePorts: settings.remotePorts ?? '',
                 };
+            case 'turn':
+                // unset numbers stay undefined, so the form shows the core's defaults
+                return {
+                    servers: (settings.servers?.length ? settings.servers : [{}]).map(s => UdpMask.turnServerForForm(s)),
+                    timeout: settings.timeout || undefined,
+                    lifetime: settings.lifetime || undefined,
+                    idle: settings.idle || undefined,
+                    noChannelBind: !!settings.noChannelBind,
+                };
             case 'header-custom':
                 return {
                     ...settings,
@@ -1120,6 +1129,19 @@ class UdpMask extends CommonClass {
     static xdnsDomainsToJson(domains = []) {
         return domains.map(d => Object.fromEntries(Object.entries(d).filter(([, v]) =>
             !(v === '' || v == null || (Array.isArray(v) && v.length === 0)))));
+    }
+
+    static turnServerForForm(server) {
+        return { server: server?.server || '', username: server?.username || '', password: server?.password || '' };
+    }
+
+    // A TURN server left half filled is kept, so the core reports what is missing.
+    static turnToJson(settings = {}) {
+        const out = { servers: (settings.servers || []).filter(s => s.server || s.username || s.password) };
+        for (const key of ['timeout', 'lifetime', 'idle', 'noChannelBind']) {
+            if (settings[key]) out[key] = settings[key];
+        }
+        return out;
     }
 
     // Realm settings without the parts left at their defaults. The TLS config for
@@ -1266,7 +1288,7 @@ class UdpMask extends CommonClass {
     // Masks that open their own sockets. Xray-core reverses the "udp" list,
     // so its last entry wraps the socket, and only accepts these last.
     get dialsItself() {
-        return ['udphop', 'xicmp'].includes(this.type);
+        return ['udphop', 'xicmp', 'turn'].includes(this.type);
     }
 
     // Save order, ascending: everything else first, then Realm, which needs
@@ -1294,6 +1316,9 @@ class UdpMask extends CommonClass {
         }
         if (this.type === 'realm') {
             settings = UdpMask.realmToJson(settings);
+        }
+        if (this.type === 'turn') {
+            settings = UdpMask.turnToJson(settings);
         }
         if (this.type === 'header-custom') {
             settings = {
@@ -1591,7 +1616,7 @@ class FinalMaskStreamSettings extends CommonClass {
         const udp = [...(json.udp || [])];
         // Xray-core v26.9.30 moved port hopping from quicParams.udpHop to a mask.
         const udpHop = json.quicParams?.udpHop;
-        if (udpHop?.ports && !udp.some(m => m.type === 'udphop')) {
+        if (udpHop?.ports && !udp.some(m => new UdpMask(m.type).dialsItself)) {
             udp.push(FinalMaskStreamSettings.udpHopMask(udpHop.ports, udpHop.interval));
         }
         return new FinalMaskStreamSettings(
@@ -1615,6 +1640,11 @@ class FinalMaskStreamSettings extends CommonClass {
             udpMasks.push(FinalMaskStreamSettings.udpHopMask(mport, params.get('udphopInterval')));
         }
         return new FinalMaskStreamSettings(udpMasks, [], qp.toJson() ? qp : undefined);
+    }
+
+    // Only one mask can open the sockets: the core refuses every dial with two.
+    hasOtherDialer(mask) {
+        return this.udp.some(m => m !== mask && m.dialsItself);
     }
 
     // The "fm" parameter of Xray's share link standard holds the whole finalmask

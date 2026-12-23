@@ -92,6 +92,13 @@ func TestSortUDPMasks(t *testing.T) {
 	if first := xdns["finalmask"].(map[string]any)["udp"].([]any)[0].(map[string]any)["type"]; first != "salamander" {
 		t.Fatalf("xDNS was not moved behind salamander: %v", xdns)
 	}
+	turn := streamFrom(t, `{"finalmask":{"udp":[
+		{"type":"turn","settings":{"servers":[{"server":"127.0.0.1","username":"u","password":"p"}]}},
+		{"type":"noise","settings":{}}]}}`)
+	SortUDPMasks(turn)
+	if last := turn["finalmask"].(map[string]any)["udp"].([]any)[1].(map[string]any)["type"]; last != "turn" {
+		t.Fatalf("TURN was not moved last: %v", turn)
+	}
 	if SortUDPMasks(streamFrom(t, `{"network":"tcp"}`)) {
 		t.Fatal("reported a change without masks")
 	}

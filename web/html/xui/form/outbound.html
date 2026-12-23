@@ -973,13 +973,15 @@
         <a-select v-model="mask.type"
             @change="(type) => mask.settings = mask._getDefaultSettings(type, {})"
             :dropdown-class-name="themeSwitcher.currentTheme">
-            <a-select-option value="udphop">UDP Hop</a-select-option>
+            <!-- UDP Hop, xICMP and TURN open the sockets themselves, so only one of them fits -->
+            <a-select-option value="udphop" :disabled="outbound.stream.finalmask.hasOtherDialer(mask)">UDP Hop</a-select-option>
             <!-- the core takes every UDP mask on every UDP transport; mkcp-legacy is mKCP's own -->
             <a-select-option value="salamander">Salamander</a-select-option>
             <a-select-option value="realm">Realm</a-select-option>
             <a-select-option v-if="outbound.stream.network === 'kcp'" value="mkcp-legacy">mKCP Legacy</a-select-option>
             <a-select-option value="xdns">xDNS</a-select-option>
-            <a-select-option value="xicmp">xICMP</a-select-option>
+            <a-select-option value="xicmp" :disabled="outbound.stream.finalmask.hasOtherDialer(mask)">xICMP</a-select-option>
+            <a-select-option value="turn" :disabled="outbound.stream.finalmask.hasOtherDialer(mask)">TURN</a-select-option>
             <a-select-option value="header-custom">Header Custom</a-select-option>
             <a-select-option value="noise">Noise</a-select-option>
             <a-select-option value="sudoku">Sudoku</a-select-option>
@@ -1084,6 +1086,56 @@
             <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.remoteIPs" }}'>
                 <a-select mode="tags" v-model="mask.settings.remoteIPs" :token-separators="[',', ' ']"
                     :dropdown-class-name="themeSwitcher.currentTheme" placeholder="203.0.113.0/24"></a-select>
+            </a-form-item>
+        </template>
+        <template v-if="mask.type === 'turn'">
+            <a-form-item>
+                <template slot="label">
+                    <a-tooltip>
+                        <template slot="title">
+                            <span>{{ i18n "pages.inbounds.stream.finalmask.turnServersDesc" }}</span>
+                        </template>
+                        {{ i18n "pages.inbounds.stream.finalmask.turnServers" }} <a-icon type="question-circle"></a-icon>
+                    </a-tooltip>
+                </template>
+                <a-icon type="plus" type="primary" size="small"
+                    @click="mask.settings.servers.push(UdpMask.turnServerForForm())" />
+            </a-form-item>
+            <template v-for="(s, sIdx) in mask.settings.servers" :key="'turn-server-' + sIdx">
+                <a-divider :style="{ margin: '0' }"> {{ i18n "pages.inbounds.stream.finalmask.server" }} [[ sIdx + 1 ]]
+                    <a-icon v-if="mask.settings.servers.length > 1" type="delete"
+                        @click="() => mask.settings.servers.splice(sIdx, 1)"
+                        :style="{ color: 'rgb(255, 77, 79)', cursor: 'pointer' }"></a-icon>
+                </a-divider>
+                <a-form-item label='{{ i18n "address" }}'>
+                    <a-input v-model.trim="s.server" placeholder="turn.example.com:3478"></a-input>
+                </a-form-item>
+                <a-form-item label='{{ i18n "username" }}'>
+                    <a-input v-model.trim="s.username"></a-input>
+                </a-form-item>
+                <a-form-item label='{{ i18n "password" }}'>
+                    <a-input v-model.trim="s.password"></a-input>
+                </a-form-item>
+            </template>
+            <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.turnTimeout" }}'>
+                <a-input-number v-model.number="mask.settings.timeout" :min="500" :max="30000" placeholder="5000"></a-input-number>
+            </a-form-item>
+            <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.turnLifetime" }}'>
+                <a-input-number v-model.number="mask.settings.lifetime" :min="60" :max="3600" placeholder="600"></a-input-number>
+            </a-form-item>
+            <a-form-item label='{{ i18n "pages.inbounds.stream.finalmask.turnIdle" }}'>
+                <a-input-number v-model.number="mask.settings.idle" :min="1" :max="3600" placeholder="300"></a-input-number>
+            </a-form-item>
+            <a-form-item>
+                <template slot="label">
+                    <a-tooltip>
+                        <template slot="title">
+                            <span>{{ i18n "pages.inbounds.stream.finalmask.turnNoChannelBindDesc" }}</span>
+                        </template>
+                        {{ i18n "pages.inbounds.stream.finalmask.turnNoChannelBind" }} <a-icon type="question-circle"></a-icon>
+                    </a-tooltip>
+                </template>
+                <a-switch v-model="mask.settings.noChannelBind"></a-switch>
             </a-form-item>
         </template>
         <template v-if="mask.type === 'header-custom'">
