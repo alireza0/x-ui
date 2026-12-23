@@ -192,7 +192,8 @@ func dnsWithServer(raw json_util.RawMessage) json_util.RawMessage {
 	if servers, ok := dns["servers"].([]any); dns["servers"] != nil && (!ok || len(servers) > 0) {
 		return raw
 	}
-	dns["servers"] = []any{"localhost"}
+	// a DNS script finds the core's own fallback under this ID
+	dns["servers"] = []any{map[string]any{"id": "localhost", "address": "localhost"}}
 	modified, err := json.Marshal(dns)
 	if err != nil {
 		return raw

@@ -36,6 +36,9 @@ func CheckInboundForCore(inbound *InboundConfig) error {
 	if err := buildSafely(func() error { _, err := detour.Build(); return err }); err != nil {
 		return coreError(err)
 	}
+	if err := checkServerMasks(inbound.StreamSettings); err != nil {
+		return err
+	}
 	if inbound.Protocol == "wireguard" {
 		if err := checkWireGuardAddresses(inbound.Settings); err != nil {
 			return err
@@ -117,6 +120,25 @@ func withoutCertificateFiles(raw []byte) ([]byte, error) {
 	}
 	config["streamSettings"] = streamRaw
 	return json.Marshal(config)
+}
+
+// checkServerMasks refuses the UDP masks that only a client can have. The core
+// builds such an inbound and then fails to open it, which stops all of Xray.
+func checkServerMasks(stream []byte) error {
+	var parsed struct {
+		Finalmask struct {
+			UDP []struct {
+				Type string `json:"type"`
+			} `json:"udp"`
+		} `json:"finalmask"`
+	}
+	json.Unmarshal(stream, &parsed)
+	for _, mask := range parsed.Finalmask.UDP {
+		if kind := strings.ToLower(mask.Type); kind == "turn" || kind == "udphop" {
+			return common.NewErrorf("the %q mask is only for outbounds", kind)
+		}
+	}
+	return nil
 }
 
 // checkVLESSTestseed refuses a Vision padding seed the core panics on: it

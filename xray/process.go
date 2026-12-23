@@ -68,6 +68,7 @@ type process struct {
 func newProcess(config *Config) *process {
 	return &process{
 		version:   "Unknown",
+		apiAddr:   config.API.Listen,
 		config:    config,
 		logWriter: NewLogWriter(),
 		startTime: time.Now(),
@@ -117,10 +118,6 @@ func (p *Process) SetOnlineOutbounds(tags []string) {
 
 func (p *Process) GetUptime() uint64 {
 	return uint64(time.Since(p.startTime).Seconds())
-}
-
-func (p *process) refreshAPIAddr() {
-	p.apiAddr = p.config.API.Listen
 }
 
 func (p *process) refreshVersion() {
@@ -175,7 +172,6 @@ func (p *process) Start() (err error) {
 	}()
 
 	p.refreshVersion()
-	p.refreshAPIAddr()
 
 	return nil
 }

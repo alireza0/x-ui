@@ -236,11 +236,12 @@ func (a *InboundController) resetAllClientTraffics(c *gin.Context) {
 		return
 	}
 
-	err = a.inboundService.ResetAllClientTraffics(id)
+	needRestart, err := a.inboundService.ResetAllClientTraffics(id)
 	if err != nil {
 		jsonMsg(c, "Something went wrong!", err)
 		return
-	} else {
+	}
+	if needRestart {
 		a.xrayService.SetToNeedRestart()
 	}
 	jsonMsg(c, "All traffics of client has been reset", nil)

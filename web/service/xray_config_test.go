@@ -275,14 +275,41 @@ func TestDNSWithServer(t *testing.T) {
 	for raw, want := range map[string]string{
 		``:                          ``,
 		`null`:                      `null`,
-		`{}`:                        `{"servers":["localhost"]}`,
-		`{"servers":[]}`:            `{"servers":["localhost"]}`,
-		`{"servers":null}`:          `{"servers":["localhost"]}`,
+		`{}`:                        `{"servers":[{"address":"localhost","id":"localhost"}]}`,
+		`{"servers":[]}`:            `{"servers":[{"address":"localhost","id":"localhost"}]}`,
+		`{"servers":null}`:          `{"servers":[{"address":"localhost","id":"localhost"}]}`,
 		`{"servers":["1.1.1.1"]}`:   `{"servers":["1.1.1.1"]}`,
-		`{"hosts":{"a":"1.1.1.1"}}`: `{"hosts":{"a":"1.1.1.1"},"servers":["localhost"]}`,
+		`{"hosts":{"a":"1.1.1.1"}}`: `{"hosts":{"a":"1.1.1.1"},"servers":[{"address":"localhost","id":"localhost"}]}`,
 	} {
 		if got := string(dnsWithServer([]byte(raw))); got != want {
 			t.Errorf("dnsWithServer(%s) = %s", raw, got)
 		}
+	}
+}
+
+func TestXrayConfigNamesADNSServer(t *testing.T) {
+	settings := newSettingService(t)
+	template, err := settings.GetXrayConfigTemplate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(template), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	parsed["dns"] = map[string]any{"servers": []any{}}
+	raw, err := json.Marshal(parsed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.saveSetting("xrayTemplateConfig", string(raw)); err != nil {
+		t.Fatal(err)
+	}
+	config, err := (&XrayService{}).GetXrayConfig()
+	if err != nil {
+		t.Fatalf("GetXrayConfig: %v", err)
+	}
+	if want := `{"servers":[{"address":"localhost","id":"localhost"}]}`; string(config.DNSConfig) != want {
+		t.Errorf("dns = %s", config.DNSConfig)
 	}
 }

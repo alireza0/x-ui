@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/alireza0/x-ui/database/model"
@@ -34,6 +35,20 @@ func TestV021OutboundCore(t *testing.T) {
 			t.Fatalf("seed %s: %v", o.Tag, err)
 		}
 	}
+	password := func(length int) string {
+		return `{"network":"tcp","finalmask":{"tcp":[{"type":"xmc","settings":{"password":"` + strings.Repeat("p", length) + `"}}]}}`
+	}
+	xmc := model.Inbound{Port: 1002, Tag: "xmc", Protocol: model.VLESS, StreamSettings: password(120)}
+	if err := db.Create(&xmc).Error; err != nil {
+		t.Fatalf("seed inbound: %v", err)
+	}
+	named := func(name string) string {
+		return `{"network":"kcp","finalmask":{"udp":[{"type":"xdns","settings":{"domains":[{"names":["` + name + `"]}]}}]}}`
+	}
+	xdns := model.Inbound{Port: 1003, Tag: "xdns", Protocol: model.VLESS, StreamSettings: named(strings.Repeat("a", 64) + ".example.com")}
+	if err := db.Create(&xdns).Error; err != nil {
+		t.Fatalf("seed inbound: %v", err)
+	}
 	for run := range 2 {
 		if err := migrateV021OutboundCore(db); err != nil {
 			t.Fatalf("migrate, run %d: %v", run, err)
@@ -44,6 +59,14 @@ func TestV021OutboundCore(t *testing.T) {
 		t.Fatalf("reload inbound: %v", err)
 	}
 	assertSameJSON(t, inbound.StreamSettings, fixed)
+	if err := db.First(&xmc, xmc.Id).Error; err != nil {
+		t.Fatalf("reload inbound: %v", err)
+	}
+	assertSameJSON(t, xmc.StreamSettings, password(113))
+	if err := db.First(&xdns, xdns.Id).Error; err != nil {
+		t.Fatalf("reload inbound: %v", err)
+	}
+	assertSameJSON(t, xdns.StreamSettings, named(strings.Repeat("a", 63)+".example.com"))
 
 	want := map[string][2]string{
 		"vless": {`{"address":"127.0.0.1","port":443,"id":"` + id + `","encryption":"none",

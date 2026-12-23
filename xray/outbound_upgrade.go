@@ -4,17 +4,21 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/xtls/xray-core/infra/conf"
+	"golang.org/x/net/idna"
 )
 
 // Xray-core v26.12.22 dropped or deprecated several outbound settings the
-// panel saved up to v1.16.0. UpgradeOutboundJSON moves them to what the core
+// panel stored up to v1.16.0, from its form or the API. UpgradeOutboundJSON moves them to what the core
 // reads now, for the migration of stored outbounds and for outbounds an import
 // or the API still brings in the old form.
 
-// legacyMuxConcurrency is what older cores ran a "concurrency" of 0 with.
-const legacyMuxConcurrency = 8
+// legacyMuxConcurrency is what v26.11.9, the core of v1.16.0, ran a
+// "concurrency" of 0 with. It did so with any count up to 128 too, but one that
+// was set is what its owner asked for, and stays.
+const legacyMuxConcurrency = 128
 
 var legacyServerKeys = map[string]string{
 	"vmess":       "vnext",
@@ -30,12 +34,16 @@ var legacyServerKeys = map[string]string{
 // or settings that do not parse, come back as they were; mux is always empty
 // after a change, since the core ignores it.
 func UpgradeOutboundJSON(protocol, settings, stream, mux string) (string, string, string) {
+	protocol = strings.ToLower(protocol) // as the core reads it
 	settingsMap, streamMap := map[string]any{}, map[string]any{}
 	if settings != "" && json.Unmarshal([]byte(settings), &settingsMap) != nil || settingsMap == nil {
 		return settings, stream, mux
 	}
-	if stream != "" && json.Unmarshal([]byte(stream), &streamMap) != nil || streamMap == nil {
+	if stream != "" && json.Unmarshal([]byte(stream), &streamMap) != nil {
 		return settings, stream, mux
+	}
+	if streamMap == nil { // a JSON null
+		streamMap = map[string]any{}
 	}
 
 	settingsChanged := flattenServer(protocol, settingsMap)
@@ -107,6 +115,9 @@ func liftMux(protocol string, settings map[string]any, mux string) bool {
 	if !HasMultiplex(protocol) || settings["multiplex"] != nil {
 		return false
 	}
+	if flow, _ := settings["flow"].(string); flow != "" {
+		mux = VisionMux(mux)
+	}
 	multiplex := MultiplexFromMux(mux)
 	if multiplex == nil {
 		return false
@@ -120,9 +131,31 @@ func HasMultiplex(protocol string) bool {
 	return protocol == "vless" || protocol == "vmess"
 }
 
+// VisionMux is a legacy mux object without its TCP part, or "" when nothing is
+// left of it: a server takes only UDP in the mux of a VLESS user with a flow,
+// and TCP put there fails.
+func VisionMux(mux string) string {
+	fields := map[string]any{}
+	if mux == "" || json.Unmarshal([]byte(mux), &fields) != nil {
+		return ""
+	}
+	enabled, _ := fields["enabled"].(bool)
+	if count, _ := fields["xudpConcurrency"].(float64); !enabled || count <= 0 {
+		return ""
+	}
+	fields["concurrency"] = -1
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		return ""
+	}
+	return string(raw)
+}
+
 // MultiplexFromMux translates a legacy mux object to a "multiplex" one, or
 // returns nil when it switches nothing on. A negative count meant "off", which
-// the core now refuses, and leaving the count out means "off" to it.
+// the core now refuses. Leaving the count out turns TCP off, but UDP without a
+// count of its own shares the connections of TCP; the core has no setting left
+// for TCP alone.
 func MultiplexFromMux(mux string) map[string]any {
 	var legacy struct {
 		Enabled         bool   `json:"enabled"`
@@ -227,11 +260,7 @@ func FixRefusedStreamValues(stream map[string]any) bool {
 	if network == "xhttp" || network == "splithttp" {
 		changed = replaceBrutal(mapOf(finalmask["quicParams"])) || changed
 	}
-	xhttp := mapOf(stream["xhttpSettings"])
-	for _, settings := range []map[string]any{xhttp, mapOf(xhttp["extra"])} {
-		if settings == nil {
-			continue
-		}
+	for _, settings := range xhttpObjects(stream) {
 		changed = raisePostBytes(settings) || changed
 		if download := mapOf(settings["downloadSettings"]); download != nil {
 			changed = FixRefusedStreamValues(download) || changed
@@ -240,8 +269,116 @@ func FixRefusedStreamValues(stream map[string]any) bool {
 	return changed
 }
 
+// xhttpObjects lists the objects of a stream that hold XHTTP settings, under
+// either name the core reads them by.
+func xhttpObjects(stream map[string]any) []map[string]any {
+	var objects []map[string]any
+	for _, key := range []string{"xhttpSettings", "splithttpSettings"} {
+		xhttp := mapOf(stream[key])
+		for _, settings := range []map[string]any{xhttp, mapOf(xhttp["extra"])} {
+			if settings != nil {
+				objects = append(objects, settings)
+			}
+		}
+	}
+	return objects
+}
+
+// maxXMCPassword is the longest XMC password, in bytes, the core takes.
+const maxXMCPassword = 113
+
+// ShortenXMCPasswords cuts the passwords of XMC masks to what Xray-core
+// v26.12.22 takes; a longer one keeps all of Xray from starting. No client ever
+// got through such a mask, so nothing that worked changes, and both ends come
+// to the same password. It is for stored rows: a new one is refused when saved.
+func ShortenXMCPasswords(stream map[string]any) bool {
+	changed := false
+	masks, _ := mapOf(stream["finalmask"])["tcp"].([]any)
+	for _, entry := range masks {
+		mask := mapOf(entry)
+		settings := mapOf(mask["settings"])
+		password, _ := settings["password"].(string)
+		if mask["type"] != "xmc" || len(password) <= maxXMCPassword {
+			continue
+		}
+		end := maxXMCPassword
+		for !utf8.RuneStart(password[end]) {
+			end--
+		}
+		settings["password"] = password[:end]
+		changed = true
+	}
+	for _, settings := range xhttpObjects(stream) {
+		if download := mapOf(settings["downloadSettings"]); download != nil {
+			changed = ShortenXMCPasswords(download) || changed
+		}
+	}
+	return changed
+}
+
+// maxDNSLabel is the longest part of a domain between two dots, in bytes.
+const maxDNSLabel = 63
+
+// FixXDNSNames makes the names of xDNS masks ones Xray-core v26.12.22 takes: it
+// refuses an empty name and one with a part of more than 63 bytes, which keeps
+// all of Xray from starting. No DNS query can carry such a name, so the mask
+// never worked, and it stays that way instead of leaving the port without it.
+// Like ShortenXMCPasswords, it is for stored rows.
+func FixXDNSNames(stream map[string]any) bool {
+	changed := false
+	masks, _ := mapOf(stream["finalmask"])["udp"].([]any)
+	for _, entry := range masks {
+		mask := mapOf(entry)
+		if mask["type"] != "xdns" {
+			continue
+		}
+		domains, _ := mapOf(mask["settings"])["domains"].([]any)
+		for _, domain := range domains {
+			names, _ := mapOf(domain)["names"].([]any)
+			for i, name := range names {
+				if name, ok := name.(string); ok {
+					if fixed := dnsName(name); fixed != name {
+						names[i] = fixed
+						changed = true
+					}
+				}
+			}
+		}
+	}
+	for _, settings := range xhttpObjects(stream) {
+		if download := mapOf(settings["downloadSettings"]); download != nil {
+			changed = FixXDNSNames(download) || changed
+		}
+	}
+	return changed
+}
+
+// dnsName returns the name as it is when the core takes it.
+func dnsName(name string) string {
+	ascii, err := idna.ToASCII(name)
+	if err != nil {
+		return name
+	}
+	ascii = strings.Trim(ascii, ".")
+	if ascii == "" {
+		return "invalid" // reserved, belongs to nobody
+	}
+	labels := strings.Split(ascii, ".")
+	long := false
+	for i, label := range labels {
+		if len(label) > maxDNSLabel {
+			labels[i] = label[:maxDNSLabel]
+			long = true
+		}
+	}
+	if !long {
+		return name
+	}
+	return strings.Join(labels, ".")
+}
+
 func replaceBrutal(quic map[string]any) bool {
-	if quic["congestion"] != "brutal" {
+	if congestion, _ := quic["congestion"].(string); !strings.EqualFold(congestion, "brutal") {
 		return false
 	}
 	quic["congestion"] = "bbr"

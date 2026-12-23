@@ -201,7 +201,7 @@ func TestLinkPutsUDPHopMaskLast(t *testing.T) {
 
 func TestLinksCarryFinalmask(t *testing.T) {
 	stream := `{"network":"xhttp","xhttpSettings":{"path":"/x","mode":"auto"},"finalmask":{
-		"tcp":[{"type":"header-custom","settings":{"clients":[[{"type":"hex","packet":"0d0a"}]]}}],
+		"tcp":[{"type":"filter","settings":{"allowedSourceIPs":["10.0.0.0/8"]}},{"type":"header-custom","settings":{"clients":[[{"type":"hex","packet":"0d0a"}]]}}],
 		"quicParams":{"congestion":"bbr","udpHop":{"ports":"20000-30000"}}}}`
 	service := testService()
 	for _, protocol := range []model.Protocol{"vless", "trojan", "shadowsocks"} {

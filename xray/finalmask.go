@@ -252,6 +252,7 @@ func upgradeXDNSSettings(settings map[string]any) bool {
 // so share links and subscriptions leave them out: "filter" would hand them the
 // server's IP lists, and "proxy-protocol" reads the header of a relay in front
 // of the inbound, which a client would have to fill in with its own address.
+// The players an XMC mask allows go too.
 func DropServerMasks(stream map[string]any) {
 	finalmask, _ := stream["finalmask"].(map[string]any)
 	if finalmask == nil {
@@ -264,9 +265,15 @@ func DropServerMasks(stream map[string]any) {
 		}
 		kept := make([]any, 0, len(masks))
 		for _, mask := range masks {
-			if m, _ := mask.(map[string]any); m["type"] != "filter" && m["type"] != "proxy-protocol" {
-				kept = append(kept, mask)
+			m, _ := mask.(map[string]any)
+			if m["type"] == "filter" || m["type"] == "proxy-protocol" {
+				continue
 			}
+			settings, _ := m["settings"].(map[string]any)
+			if yggdrasil, ok := settings["yggdrasil"].(map[string]any); ok {
+				delete(yggdrasil, "allow")
+			}
+			kept = append(kept, mask)
 		}
 		if len(kept) > 0 {
 			finalmask[key] = kept

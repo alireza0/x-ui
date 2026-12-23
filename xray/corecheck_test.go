@@ -211,3 +211,44 @@ func TestCoreCheckInboundGeodata(t *testing.T) {
 		t.Fatalf("refused geodata the bin folder holds: %v", err)
 	}
 }
+
+// The forms always write the settings of the chosen transport. The core's config
+// code looks some of them up in a table the panel has to fill itself.
+func TestCoreCheckTransports(t *testing.T) {
+	for network, settings := range map[string]string{
+		"tcp":         `"tcpSettings":{"header":{"type":"none"}}`,
+		"kcp":         `"kcpSettings":{"mtu":1350,"tti":20,"uplinkCapacity":5,"downlinkCapacity":20}`,
+		"ws":          `"wsSettings":{"path":"/"}`,
+		"grpc":        `"grpcSettings":{"serviceName":"s"}`,
+		"httpupgrade": `"httpupgradeSettings":{"path":"/"}`,
+		"xhttp":       `"xhttpSettings":{"path":"/","mode":"auto"}`,
+	} {
+		stream := `"streamSettings":{"network":"` + network + `","security":"none",` + settings + `}`
+		inbound := `{"port":443,"protocol":"vless","tag":"in","settings":{"clients":[{"id":"` + testUUID + `"}],"decryption":"none"},` + stream + `}`
+		if err := CheckInboundForCore(inboundFor(t, inbound)); err != nil {
+			t.Errorf("%s inbound: %v", network, err)
+		}
+		outbound := `{"protocol":"vless","tag":"out","settings":{"address":"127.0.0.1","port":443,"id":"` + testUUID + `","encryption":"none"},` + stream + `}`
+		if err := CheckOutboundForCore(outboundFor(t, outbound)); err != nil {
+			t.Errorf("%s outbound: %v", network, err)
+		}
+	}
+}
+
+// The core builds these and then fails to listen, which stops all of Xray.
+func TestCoreCheckClientOnlyMasks(t *testing.T) {
+	for _, mask := range []string{
+		`{"type":"turn","settings":{"servers":[{"server":"127.0.0.1:3478","username":"u","password":"p"}]}}`,
+		`{"type":"udphop","settings":{"mode":"intervalLocal,intervalRemote","remotePorts":"20000-20010"}}`,
+	} {
+		stream := `"streamSettings":{"network":"kcp","finalmask":{"udp":[` + mask + `]}}`
+		inbound := `{"port":443,"protocol":"vless","tag":"in","settings":{"clients":[{"id":"` + testUUID + `"}],"decryption":"none"},` + stream + `}`
+		if CheckInboundForCore(inboundFor(t, inbound)) == nil {
+			t.Errorf("an inbound was accepted with %s", mask)
+		}
+		outbound := `{"protocol":"vless","tag":"out","settings":{"address":"127.0.0.1","port":443,"id":"` + testUUID + `","encryption":"none"},` + stream + `}`
+		if err := CheckOutboundForCore(outboundFor(t, outbound)); err != nil {
+			t.Errorf("an outbound was refused with %s: %v", mask, err)
+		}
+	}
+}

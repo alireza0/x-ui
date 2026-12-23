@@ -42,7 +42,8 @@ func (j *ResetTrafficJob) Run() {
 		return
 	}
 
-	if err := j.inboundService.ResetAllClientTraffics(-1); err != nil {
+	needRestart, err := j.inboundService.ResetAllClientTraffics(-1)
+	if err != nil {
 		logger.Warning("reset traffic: reset all clients failed:", err)
 		return
 	}
@@ -51,8 +52,8 @@ func (j *ResetTrafficJob) Run() {
 		logger.Warning("reset traffic: set last reset time failed:", err)
 	}
 
-	// Clients that ran out are enabled again, and Xray only learns that from a
-	// fresh config.
-	j.xrayService.SetToNeedRestart()
+	if needRestart {
+		j.xrayService.SetToNeedRestart()
+	}
 	logger.Info("reset traffic: all client traffics reset, next reset at ", j.schedule.Next(now).In(loc).Format(time.RFC3339))
 }

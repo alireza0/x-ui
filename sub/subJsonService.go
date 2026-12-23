@@ -238,6 +238,11 @@ func (s *SubJsonService) streamData(stream string) map[string]any {
 		streamSettings["wsSettings"] = s.removeAcceptProxy(streamSettings["wsSettings"])
 	case "httpupgrade":
 		streamSettings["httpupgradeSettings"] = s.removeAcceptProxy(streamSettings["httpupgradeSettings"])
+	case "xhttp":
+		// the server's own HTTP/2 settings, which clients from v26.12.22 on
+		// would apply to their side in place of the browser's
+		delete(mapAt(streamSettings, "xhttpSettings"), "h2Params")
+		delete(mapAt(mapAt(streamSettings, "xhttpSettings"), "extra"), "h2Params")
 	}
 	return streamSettings
 }
@@ -312,6 +317,9 @@ func (s *SubJsonService) genOutbound(inbound *model.Inbound, streamSettings map[
 	mux := s.mux
 	if inbound.Protocol == model.Masque {
 		mux = ""
+	}
+	if inbound.Protocol == model.VLESS && client.Flow != "" {
+		mux = xray.VisionMux(mux)
 	}
 	multiplex := xray.MultiplexFromMux(mux)
 	// XDRIVE clients multiplex every connection, older ones only when mux says

@@ -436,6 +436,7 @@ class XhttpExtraSettings extends CommonClass {
         scMinPostsIntervalMs = "",
         xmux = undefined,
         downloadSettings = '',
+        h2Params = undefined,
     } = {}) {
         super();
         this.headers = headers;
@@ -463,6 +464,8 @@ class XhttpExtraSettings extends CommonClass {
         this.downloadSettings = typeof downloadSettings === 'object' && downloadSettings !== null
             ? JSON.stringify(downloadSettings, null, 2)
             : (downloadSettings || '');
+        // HTTP/2 settings, Go's http.HTTP2Config; not in the form, only kept
+        this.h2Params = h2Params;
     }
 
     addHeader(name, value) {
@@ -518,7 +521,7 @@ class XhttpExtraSettings extends CommonClass {
             'seqPlacement', 'seqKey',
             'uplinkDataPlacement', 'uplinkDataKey', 'uplinkChunkSize',
             'scMaxEachPostBytes', 'noGRPCHeader', 'scMinPostsIntervalMs',
-            'xmux', 'downloadSettings',
+            'xmux', 'downloadSettings', 'h2Params',
         ];
         return keys.some(k => src[k] !== undefined && src[k] !== null);
     }
@@ -553,6 +556,7 @@ class XhttpExtraSettings extends CommonClass {
             scMinPostsIntervalMs: json.scMinPostsIntervalMs,
             xmux: json.xmux,
             downloadSettings: json.downloadSettings,
+            h2Params: json.h2Params,
         });
     }
 
@@ -594,6 +598,7 @@ class XhttpExtraSettings extends CommonClass {
             scMinPostsIntervalMs: CommonClass.shrinkObject(this.scMinPostsIntervalMs),
             xmux: Xmux.toJson(this.xmux),
             downloadSettings: CommonClass.shrinkObject(download),
+            h2Params: this.h2Params || undefined,
         };
     }
 }
@@ -1056,7 +1061,7 @@ class UdpMask extends CommonClass {
         const legacy = [];
         const addType = (name, type) => {
             const known = domains.find(d => d.names.includes(name));
-            if (!known) domains.push({ names: [name], types: [type] });
+            if (!known) domains.push({ names: [name], types: [type], alphabet: '' });
             else if (!known.types.includes(type)) known.types.push(type);
         };
         for (const r of settings.resolvers || []) {
@@ -1394,6 +1399,7 @@ class TcpMask extends CommonClass {
                 // random one of them. "hostname" is only what the client puts
                 // in its handshake.
                 return {
+                    ...settings, // what the form does not show, such as paddings
                     hostname: settings.hostname || '',
                     password: settings.password || RandomUtil.randomSeq(16),
                     profiles: settings.profiles || [],
@@ -1449,11 +1455,7 @@ class TcpMask extends CommonClass {
             };
         }
         if (this.type === 'xmc') {
-            settings = {
-                hostname: settings.hostname || undefined,
-                password: settings.password,
-                profiles: settings.profiles,
-            };
+            settings = { ...settings, hostname: settings.hostname || undefined };
         }
         if (this.type === 'sudoku') {
             // the form edits the tables as text; the core takes a list
@@ -2037,9 +2039,9 @@ class Mux extends CommonClass {
             return new Mux({ ...json, enabled: json.maxInnerConns > 0 || json.xudpMaxInnerConns > 0 });
         }
         if (!mux?.enabled) return new Mux();
-        // a negative count was "off", and 0 the default for TCP
+        // a negative count was "off", and 0 the default for TCP, 128 in v26.11.9
         const json = {
-            maxInnerConns: Math.max(mux.concurrency || 8, 0),
+            maxInnerConns: Math.max(mux.concurrency || 128, 0),
             xudpMaxInnerConns: Math.max(mux.xudpConcurrency || 0, 0),
             xudpProxyUDP443: mux.xudpProxyUDP443 || 'reject',
         };
@@ -2202,9 +2204,14 @@ class Outbound extends CommonClass {
             const masks = Outbound.FreedomSettings.legacyMasks(json.settings);
             if (masks.tcp.length > 0 || masks.udp.length > 0) {
                 const finalmask = stream.finalmask.toJson() || {};
+                const tcp = finalmask.tcp || [];
+                // like the core, no second PROXY header next to one already there
+                const header = tcp.some(m => m.type === 'proxy-protocol');
+                // and the others in front of one that is last, as in addTcpMask
+                const at = tcp[tcp.length - 1]?.type === 'proxy-protocol' ? tcp.length - 1 : tcp.length;
                 stream.finalmask = FinalMaskStreamSettings.fromJson({
                     ...finalmask,
-                    tcp: [...(finalmask.tcp || []), ...masks.tcp],
+                    tcp: [...tcp.slice(0, at), ...masks.tcp.filter(m => !(header && m.type === 'proxy-protocol')), ...tcp.slice(at)],
                     udp: [...(finalmask.udp || []), ...masks.udp],
                 });
             }

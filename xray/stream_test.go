@@ -17,6 +17,11 @@ func TestNormalizeStreamJSON(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
+	refused := `{"network":"xhttp","finalmask":{"quicParams":{"congestion":"Brutal"}}}`
+	fixed := streamFrom(t, refused)
+	if !FixRefusedStreamValues(fixed) || !reflect.DeepEqual(streamFrom(t, NormalizeStreamJSON(refused)), fixed) {
+		t.Fatalf("a refused value was kept: %s", NormalizeStreamJSON(refused))
+	}
 	if NormalizeStreamJSON("not json") != "not json" {
 		t.Fatal("unparsable stream settings were changed")
 	}

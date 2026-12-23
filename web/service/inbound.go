@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
 	"reflect"
 	"strconv"
 	"strings"
@@ -420,7 +421,14 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 	needRestart := false
 	// removing an inbound closes its connections, so an edit the core does not
 	// see, such as a new remark or quota, leaves it running
-	if before.Enable && inbound.Enable && sameCoreInbound(&before, oldInbound) {
+	unchanged := before.Enable && inbound.Enable && sameCoreInbound(&before, oldInbound)
+	if unchanged {
+		unchanged, err = stillEnabled(tx, model.Inbound{}, "id = ?", oldInbound.Id)
+		if err != nil {
+			return inbound, false, err
+		}
+	}
+	if unchanged && coreHas(func(api *xray.XrayAPI) (bool, error) { return api.HasInbound(tag) }) {
 		logger.Debug("Inbound unchanged for the core:", tag)
 	} else {
 		s.xrayApi.Init(p.GetAPIAddr())
@@ -847,10 +855,19 @@ func (s *InboundService) UpdateInboundClient(data *model.Inbound, clientId strin
 		}
 	}()
 
-	// read before the update below enables the traffic row of an expired client,
-	// which the core does not have
-	unchanged := oldInbound.Enable && sameCoreClient(oldSettings, &oldClients[clientIndex], &clients[0]) &&
-		clientTrafficEnabled(tx, oldEmail)
+	// asked before the update below enables the traffic row of an expired
+	// client, which the core does not have
+	unchanged := oldInbound.Enable && sameCoreClient(oldSettings, &oldClients[clientIndex], &clients[0])
+	if unchanged {
+		unchanged, err = stillEnabled(tx, xray.ClientTraffic{}, "email = ?", oldEmail)
+	}
+	if err == nil && unchanged {
+		unchanged, err = stillEnabled(tx, model.Inbound{}, "id = ?", oldInbound.Id)
+	}
+	if err != nil {
+		return false, err
+	}
+	unchanged = unchanged && coreHas(func(api *xray.XrayAPI) (bool, error) { return api.HasUser(oldInbound.Tag, oldEmail) })
 
 	if len(clients[0].Email) > 0 {
 		if len(oldEmail) > 0 {
@@ -1405,22 +1422,110 @@ func (s *InboundService) ResetClientTraffic(id int, clientEmail string) (bool, e
 	return needRestart, nil
 }
 
-func (s *InboundService) ResetAllClientTraffics(id int) error {
-	db := database.GetDB()
+// ResetAllClientTraffics zeroes the traffic of an inbound's clients, or of all
+// clients for -1, and gives those that had run out back to the core. It reports
+// whether that takes a restart.
+func (s *InboundService) ResetAllClientTraffics(id int) (needRestart bool, err error) {
+	tx := database.GetDB().Begin()
+	var added []coreUser
+	// its own connection: other requests close the one of the service
+	var api xray.XrayAPI
+	defer api.Close()
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+			return
+		}
+		if err = tx.Commit().Error; err != nil && len(added) > 0 {
+			// still disabled in the database, where the traffic job no longer
+			// looks at them
+			for _, user := range added {
+				api.RemoveUser(user.tag, user.payload["email"].(string))
+			}
+		}
+	}()
 
-	whereText := "inbound_id "
-	if id == -1 {
-		whereText += " > ?"
-	} else {
-		whereText += " = ?"
+	rows := func() *gorm.DB {
+		if id == -1 {
+			return tx.Model(xray.ClientTraffic{}).Where("inbound_id > ?", id)
+		}
+		return tx.Model(xray.ClientTraffic{}).Where("inbound_id = ?", id)
+	}
+	// the write comes first, so that this waits for a running traffic job
+	if err = rows().Updates(map[string]interface{}{"up": 0, "down": 0}).Error; err != nil {
+		return false, err
+	}
+	var disabled []xray.ClientTraffic
+	if err = rows().Where("enable = ?", false).Find(&disabled).Error; err != nil {
+		return false, err
+	}
+	if len(disabled) == 0 {
+		return false, nil
+	}
+	if err = rows().Where("enable = ?", false).Update("enable", true).Error; err != nil {
+		return false, err
+	}
+	users, err := s.usersToEnable(tx, disabled)
+	if err != nil || len(users) == 0 {
+		return false, err
+	}
+	if p == nil {
+		return true, nil
 	}
 
-	result := db.Model(xray.ClientTraffic{}).
-		Where(whereText, id).
-		Updates(map[string]interface{}{"enable": true, "up": 0, "down": 0})
+	// A restart that is not forced would not do: it is skipped when the config
+	// is the one the core was started with, before these clients ran out.
+	if err1 := api.Init(p.GetAPIAddr()); err1 != nil {
+		logger.Debug("Unable to enable clients by api:", err1)
+		return true, nil
+	}
+	for _, user := range users {
+		if err1 := api.AddUser(user.protocol, user.tag, user.payload); err1 != nil {
+			logger.Debug("Error in enabling client by api:", err1)
+			needRestart = true
+		} else {
+			added = append(added, user)
+		}
+	}
+	return needRestart, nil
+}
 
-	err := result.Error
-	return err
+// coreUser is a client as the core's API takes it.
+type coreUser struct {
+	protocol string
+	tag      string
+	payload  map[string]interface{}
+}
+
+// usersToEnable lists the clients of the given traffic rows that belong in the
+// core once their rows are enabled.
+func (s *InboundService) usersToEnable(tx *gorm.DB, traffics []xray.ClientTraffic) ([]coreUser, error) {
+	emails := map[string]bool{}
+	for _, traffic := range traffics {
+		emails[traffic.Email] = true
+	}
+	var inbounds []*model.Inbound
+	if err := tx.Where("enable = ?", true).Find(&inbounds).Error; err != nil {
+		return nil, err
+	}
+	var users []coreUser
+	for _, inbound := range inbounds {
+		settings := map[string]interface{}{}
+		json.Unmarshal([]byte(inbound.Settings), &settings)
+		clients, _ := settings["clients"].([]interface{})
+		for _, raw := range clients {
+			fields, _ := raw.(map[string]interface{})
+			client := clientOf(fields)
+			// as in the config, only a client switched off stays out
+			if enable, ok := fields["enable"].(bool); ok && !enable {
+				continue
+			}
+			if client.Email != "" && emails[client.Email] {
+				users = append(users, coreUser{string(inbound.Protocol), inbound.Tag, xrayUserPayload(settings, client)})
+			}
+		}
+	}
+	return users, nil
 }
 
 func (s *InboundService) ResetAllTraffics() error {
@@ -1657,8 +1762,12 @@ func checkInboundForCore(inbound *model.Inbound) error {
 }
 
 // sameCoreInbound reports whether the core gets the same config from both
-// inbounds.
+// inbounds. Files named in it can have new contents under the same paths, which
+// the core may not have read yet.
 func sameCoreInbound(a, b *model.Inbound) bool {
+	if coreMayHaveOlderFiles(b.StreamSettings) {
+		return false
+	}
 	configs := [2]any{}
 	for i, inbound := range []*model.Inbound{a, b} {
 		probe := *inbound
@@ -1686,12 +1795,81 @@ func sameCoreClient(settings map[string]interface{}, a, b *model.Client) bool {
 	return err1 == nil && err2 == nil && bytes.Equal(old, updated)
 }
 
-// clientTrafficEnabled reports whether a client is still within its quota and
-// expiry; one that is not has been removed from the core.
-func clientTrafficEnabled(tx *gorm.DB, email string) bool {
-	var count int64
-	err := tx.Model(xray.ClientTraffic{}).Where("email = ? AND enable = ?", email, true).Count(&count).Error
-	return err == nil && count > 0
+// coreMayHaveOlderFiles reports whether the core may still run on older contents
+// of the files an inbound names. It reads a certificate again every hour, or as
+// often as ocspStapling says, but never with oneTimeLoading, and the script of a
+// noise mask only once.
+func coreMayHaveOlderFiles(streamSettings string) bool {
+	var stream struct {
+		Finalmask struct {
+			UDP []struct {
+				Settings struct {
+					Script string `json:"script"`
+				} `json:"settings"`
+			} `json:"udp"`
+		} `json:"finalmask"`
+		TLSSettings struct {
+			Certificates []struct {
+				CertificateFile string `json:"certificateFile"`
+				KeyFile         string `json:"keyFile"`
+				OneTimeLoading  bool   `json:"oneTimeLoading"`
+				OcspStapling    int64  `json:"ocspStapling"`
+			} `json:"certificates"`
+		} `json:"tlsSettings"`
+	}
+	json.Unmarshal([]byte(streamSettings), &stream)
+	for _, mask := range stream.Finalmask.UDP {
+		if mask.Settings.Script != "" {
+			return true
+		}
+	}
+	for _, certificate := range stream.TLSSettings.Certificates {
+		if certificate.CertificateFile == "" {
+			continue
+		}
+		if certificate.OneTimeLoading {
+			return true
+		}
+		interval := time.Hour
+		if certificate.OcspStapling > 0 {
+			interval = time.Duration(certificate.OcspStapling) * time.Second
+		}
+		for _, file := range []string{certificate.CertificateFile, certificate.KeyFile} {
+			if info, err := os.Stat(file); err == nil && time.Since(info.ModTime()) < interval {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// stillEnabled reports whether the traffic job has left an inbound or a client's
+// traffic row enabled; what it disables for its quota or expiry is no longer in
+// the core. It asks with an update that changes nothing, which waits for a
+// running traffic job: SQLite fails a transaction that begins with a read as
+// soon as it has to write next to another writer.
+func stillEnabled(tx *gorm.DB, table any, query string, value any) (bool, error) {
+	result := tx.Model(table).Where(query, value).Where("enable = ?", true).Update("enable", true)
+	return result.RowsAffected > 0, result.Error
+}
+
+// coreHas asks the running core whether it has what the database says it has. An
+// earlier call to it may have failed, and saving again is how that is mended, so
+// no answer counts as a no.
+func coreHas(ask func(api *xray.XrayAPI) (bool, error)) bool {
+	if p == nil {
+		return false
+	}
+	var api xray.XrayAPI
+	if err := api.Init(p.GetAPIAddr()); err != nil {
+		return false
+	}
+	defer api.Close()
+	has, err := ask(&api)
+	if err != nil {
+		logger.Debug("Unable to ask the core:", err)
+	}
+	return err == nil && has
 }
 
 // clientOf reads a client as stored in an inbound's settings.

@@ -6,6 +6,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/alireza0/x-ui/config"
@@ -30,6 +31,9 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
+
+// queryTimeout bounds the questions asked while a database transaction is open.
+const queryTimeout = 3 * time.Second
 
 type XrayAPI struct {
 	HandlerServiceClient *command.HandlerServiceClient
@@ -138,6 +142,39 @@ func (x *XrayAPI) DelInbound(tag string) error {
 		Tag: tag,
 	})
 	return err
+}
+
+// HasInbound reports whether the core runs an inbound with this tag.
+func (x *XrayAPI) HasInbound(tag string) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
+	defer cancel()
+	resp, err := (*x.HandlerServiceClient).ListInbounds(ctx, &command.ListInboundsRequest{IsOnlyTags: true})
+	if err != nil {
+		return false, err
+	}
+	for _, inbound := range resp.GetInbounds() {
+		if inbound.GetTag() == tag {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// HasUser reports whether the core has a user with this email on the inbound.
+func (x *XrayAPI) HasUser(inboundTag string, email string) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
+	defer cancel()
+	resp, err := (*x.HandlerServiceClient).GetInboundUsers(ctx, &command.GetInboundUserRequest{Tag: inboundTag, Email: email})
+	if err != nil {
+		return false, err
+	}
+	// for a user it does not have, the core answers with an empty one
+	for _, user := range resp.GetUsers() {
+		if strings.EqualFold(user.GetEmail(), email) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (x *XrayAPI) AddOutbound(outbound []byte) error {

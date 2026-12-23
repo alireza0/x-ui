@@ -123,6 +123,26 @@ func TestJsonSubCarriesECHConfigList(t *testing.T) {
 	}
 }
 
+func TestJsonSubLeavesOutServerMasks(t *testing.T) {
+	stream := (&SubJsonService{}).streamData(`{"network":"tcp","security":"none","finalmask":{"tcp":[
+		{"type":"filter","settings":{"allowedSourceIPs":["10.0.0.0/8"]}},{"type":"proxy-protocol"}]}}`)
+	if stream["finalmask"] != nil {
+		t.Errorf("finalmask = %v", stream["finalmask"])
+	}
+}
+
+// A client on v26.12.22 applies h2Params to its own side of the connection.
+func TestJsonSubLeavesOutServerHTTP2(t *testing.T) {
+	stream := (&SubJsonService{}).streamData(`{"network":"xhttp","security":"none","xhttpSettings":{"path":"/x",
+		"extra":{"xPaddingBytes":"100-1000","h2Params":{"MaxReceiveBufferPerStream":65536}}}}`)
+	extra := mapAt(mapAt(stream, "xhttpSettings"), "extra")
+	if _, ok := extra["h2Params"]; ok || extra["xPaddingBytes"] != "100-1000" {
+		t.Errorf("extra = %v", extra)
+	}
+	// nothing to leave out
+	(&SubJsonService{}).streamData(`{"network":"xhttp"}`)
+}
+
 // Clients on a core before v26.12.22 read "mux" and newer ones "multiplex", so
 // the subscription carries both.
 func TestJsonSubMultiplex(t *testing.T) {
@@ -162,6 +182,19 @@ func TestJsonSubMultiplex(t *testing.T) {
 	if off := outboundOf("", model.VLESS, `{"decryption":"none"}`, tcp); off["mux"] != nil || mapAt(off, "settings")["multiplex"] != nil {
 		t.Errorf("mux off: %v", off)
 	}
+
+	// the server takes only UDP in the mux of a client with a flow
+	client.Flow = "xtls-rprx-vision"
+	vision := outboundOf(mux, model.VLESS, `{"decryption":"none"}`, tcp)
+	multiplex = mapAt(mapAt(vision, "settings"), "multiplex")
+	if mapAt(vision, "mux")["concurrency"] != float64(-1) || multiplex["maxInnerConns"] != nil || multiplex["xudpMaxInnerConns"] != float64(16) {
+		t.Errorf("Vision: mux = %v, multiplex = %v", vision["mux"], multiplex)
+	}
+	vision = outboundOf(`{"enabled":true,"concurrency":8}`, model.VLESS, `{"decryption":"none"}`, tcp)
+	if vision["mux"] != nil || mapAt(vision, "settings")["multiplex"] != nil {
+		t.Errorf("Vision with TCP mux alone: %v", vision)
+	}
+	client.Flow = ""
 
 	// an xdrive client cannot skip UDP 443, so the default is used instead
 	xdrive := outboundOf(`{"enabled":true,"concurrency":8,"xudpProxyUDP443":"skip"}`, model.VLESS,

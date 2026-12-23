@@ -9,7 +9,6 @@ import (
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/infra/conf"
 	"github.com/xtls/xray-core/transport/internet"
-	"github.com/xtls/xray-core/transport/internet/kcp"
 )
 
 func streamFrom(t *testing.T, raw string) map[string]any {
@@ -107,11 +106,6 @@ func TestSortUDPMasks(t *testing.T) {
 // The order has to be one the core itself accepts: it reverses the list and
 // refuses a socket mask anywhere but at what was the end of it.
 func TestSortedUDPMasksDialInCore(t *testing.T) {
-	// the core's main package fills this table, which the panel does not load
-	transports := internet.Transports
-	t.Cleanup(func() { internet.Transports = transports })
-	internet.Transports = map[string]internet.Transport{kcp.ProtocolName: {NewConfig: kcp.NewConfig}}
-
 	stream := streamFrom(t, `{"network":"kcp","finalmask":{"udp":[
 		{"type":"udphop","settings":{"mode":"intervalLocal,intervalRemote","remotePorts":"40000-40010"}},
 		{"type":"salamander","settings":{"password":"abcdefgh"}}]}}`)
@@ -223,6 +217,12 @@ func TestDropServerMasks(t *testing.T) {
 	want := streamFrom(t, `{"finalmask":{"udp":[{"type":"salamander","settings":{"password":"x"}}],"quicParams":{"congestion":"bbr"}}}`)
 	if !reflect.DeepEqual(stream, want) {
 		t.Fatalf("got %v, want %v", stream, want)
+	}
+
+	xmc := streamFrom(t, `{"finalmask":{"tcp":[{"type":"xmc","settings":{"yggdrasil":{"api":"https://a.example","allow":[{"uuid":"u"}]}}}]}}`)
+	DropServerMasks(xmc)
+	if !reflect.DeepEqual(xmc, streamFrom(t, `{"finalmask":{"tcp":[{"type":"xmc","settings":{"yggdrasil":{"api":"https://a.example"}}}]}}`)) {
+		t.Fatalf("the allowed players were shared: %v", xmc)
 	}
 
 	only := streamFrom(t, `{"network":"tcp","finalmask":{"tcp":[{"type":"filter"}]}}`)

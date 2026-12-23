@@ -1368,7 +1368,7 @@ func buildXhttpExtraForShare(xhttp map[string]interface{}) map[string]interface{
 	}
 	cleaned := map[string]interface{}{}
 	for k, v := range extra {
-		// the server's own HTTP/2 settings mean nothing to a client
+		// the server's own HTTP/2 settings are not for a client to apply
 		if k == "h2Params" {
 			continue
 		}

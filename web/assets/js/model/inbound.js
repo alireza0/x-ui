@@ -1829,6 +1829,7 @@ class TcpMask extends XrayCommonClass {
                 // random one of them. "hostname" is only what the client puts
                 // in its handshake.
                 return {
+                    ...settings, // what the form does not show, such as paddings
                     hostname: settings.hostname || '',
                     password: settings.password || RandomUtil.randomSeq(16),
                     profiles: settings.profiles || [],
@@ -1887,11 +1888,7 @@ class TcpMask extends XrayCommonClass {
             settings = UdpMask.filterToJson(settings);
         }
         if (this.type === 'xmc') {
-            settings = {
-                hostname: settings.hostname || undefined,
-                password: settings.password,
-                profiles: settings.profiles,
-            };
+            settings = { ...settings, hostname: settings.hostname || undefined };
         }
         if (this.type === 'sudoku') {
             // the form edits the tables as text; the core takes a list
@@ -2474,6 +2471,9 @@ class Inbound extends XrayCommonClass {
         for (const key of ['tcp', 'udp']) {
             if (!fm[key]) continue;
             fm[key] = fm[key].filter(mask => !['filter', 'proxy-protocol'].includes(mask.type));
+            // nor are the players an XMC mask allows for a client
+            fm[key] = fm[key].map(mask => mask.settings?.yggdrasil
+                ? { ...mask, settings: { ...mask.settings, yggdrasil: { ...mask.settings.yggdrasil, allow: undefined } } } : mask);
             if (fm[key].length === 0) delete fm[key];
         }
         const udpHop = fm.quicParams?.udpHop;
@@ -2496,7 +2496,7 @@ class Inbound extends XrayCommonClass {
         const extra = xhttpJson.extra || {};
         const cleaned = {};
         for (const [k, v] of Object.entries(extra)) {
-            // the server's own HTTP/2 settings mean nothing to a client
+            // the server's own HTTP/2 settings are not for a client to apply
             if (k === 'h2Params') continue;
             if (v === undefined || v === null) continue;
             if (typeof v === 'string' && v.length === 0) continue;
