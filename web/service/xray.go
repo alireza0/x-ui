@@ -306,7 +306,8 @@ func (s *XrayService) SetToNeedRestart() {
 }
 
 // restartOutOfStep asks for a restart that is not skipped for an equal config:
-// the core was given a change that then was not saved.
+// the core is not what its config says, after a change that then was not
+// saved or without an inbound it should have.
 func restartOutOfStep() {
 	isCoreOutOfStep.Store(true)
 	isNeedXrayRestart.Store(true)

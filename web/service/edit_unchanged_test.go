@@ -12,6 +12,9 @@ import (
 	"github.com/alireza0/x-ui/database"
 	"github.com/alireza0/x-ui/database/model"
 	"github.com/alireza0/x-ui/xray"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const editTestID = "11111111-2222-3333-4444-555555555555"
@@ -580,6 +583,8 @@ func TestChangedShadowsocks2022WithoutUsersStaysOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake := startFakeCore(t, map[string][]string{inbound.Tag: {}})
+	t.Cleanup(func() { isCoreOutOfStep.Store(false) })
+	isCoreOutOfStep.Store(false)
 	service := &InboundService{}
 	edited, err := service.GetInbound(inbound.Id)
 	if err != nil {
@@ -591,6 +596,10 @@ func TestChangedShadowsocks2022WithoutUsersStaysOut(t *testing.T) {
 	}
 	if changes := fake.took(); !slices.Equal(changes, []string{"remove inbound-1001"}) {
 		t.Errorf("changes in the core: %v", changes)
+	}
+	// leaving it out is no reason to restart, now or with the next request
+	if same := (&xray.Config{}); coreDiffers(same, same) {
+		t.Error("the core counts as out of step")
 	}
 }
 
@@ -606,7 +615,10 @@ func TestLeftOutInboundComesBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake := startFakeCore(t, map[string][]string{})
-	t.Cleanup(func() { isCoreOutOfStep.Store(false) })
+	t.Cleanup(func() {
+		isCoreOutOfStep.Store(false)
+		isNeedXrayRestart.Store(false)
+	})
 	isCoreOutOfStep.Store(false)
 	service := &InboundService{}
 	edited, err := service.GetInbound(inbound.Id)
@@ -640,6 +652,70 @@ func TestAddedInboundLeavesOutDisabledClients(t *testing.T) {
 	}
 	if got := fake.users(added.Tag); !slices.Equal(got, []string{"on"}) {
 		t.Errorf("clients in the core = %v", got)
+	}
+}
+
+// A core that did not answer in time may or may not have done what it was asked,
+// so the restart has to come even if the config is the one it was started with.
+func TestInboundTheCoreDidNotAnswerFor(t *testing.T) {
+	for name, tags := range map[string]map[string][]string{
+		"and has":         {"inbound-1001": {"alice"}},
+		"and has no more": {},
+		"when adding":     nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			inbound := seedEditInbound(t)
+			if tags == nil { // disabled so far, and so not in the core
+				tags = map[string][]string{}
+				if err := database.GetDB().Model(inbound).Update("enable", false).Error; err != nil {
+					t.Fatal(err)
+				}
+			}
+			late := status.Error(codes.DeadlineExceeded, "too late")
+			fake := startFakeCore(t, tags)
+			if name == "when adding" {
+				fake.noAdd = late
+			} else {
+				fake.refuse = late
+			}
+			t.Cleanup(func() {
+				isCoreOutOfStep.Store(false)
+				isNeedXrayRestart.Store(false)
+			})
+			isCoreOutOfStep.Store(false)
+			edited := *inbound
+			edited.Enable = true
+			edited.Sniffing = `{"enabled":true}`
+			_, needRestart, err := (&InboundService{}).UpdateInbound(&edited)
+			if same := (&xray.Config{}); err != nil || !needRestart || !coreDiffers(same, same) {
+				t.Errorf("needRestart = %v, differs = %v, err = %v", needRestart, coreDiffers(same, same), err)
+			}
+			if changes := fake.took(); len(changes) != 0 {
+				t.Errorf("changes in the core: %v", changes)
+			}
+		})
+	}
+}
+
+// The core is rightly without a disabled inbound, so a client edit there asks
+// for no more than a restart that is skipped for an equal config.
+func TestClientOfDisabledInboundIsNoReasonToRestart(t *testing.T) {
+	inbound := seedEditInbound(t)
+	if err := database.GetDB().Model(inbound).Update("enable", false).Error; err != nil {
+		t.Fatal(err)
+	}
+	startFakeCore(t, map[string][]string{})
+	t.Cleanup(func() {
+		isCoreOutOfStep.Store(false)
+		isNeedXrayRestart.Store(false)
+	})
+	isCoreOutOfStep.Store(false)
+	if _, err := (&InboundService{}).UpdateInboundClient(&model.Inbound{Id: inbound.Id,
+		Settings: `{"clients":[{"id":"11111111-2222-3333-4444-555555555556","email":"alice","enable":true}]}`}, editTestID); err != nil {
+		t.Fatal(err)
+	}
+	if same := (&xray.Config{}); coreDiffers(same, same) {
+		t.Error("the core counts as out of step")
 	}
 }
 

@@ -32,7 +32,8 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
-// queryTimeout bounds the calls made while a database transaction is open.
+// queryTimeout bounds what is asked of the core, and the adding and removing of
+// an inbound, while a database transaction is open.
 const queryTimeout = 3 * time.Second
 
 type XrayAPI struct {

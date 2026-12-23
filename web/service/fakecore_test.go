@@ -23,6 +23,8 @@ type fakeCore struct {
 	command.UnimplementedHandlerServiceServer
 	mu       sync.Mutex
 	inbounds map[string][]string // tag to emails
+	refuse   error               // the answer to the removal of an inbound, if set
+	noAdd    error               // the answer to the adding of an inbound, if set
 	changes  []string
 }
 
@@ -93,6 +95,9 @@ func (f *fakeCore) GetInboundUsers(_ context.Context, request *command.GetInboun
 func (f *fakeCore) AddInbound(_ context.Context, request *command.AddInboundRequest) (*command.AddInboundResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.noAdd != nil {
+		return nil, f.noAdd
+	}
 	f.changes = append(f.changes, "add "+request.Inbound.Tag)
 	emails := []string{}
 	if settings, err := request.Inbound.ProxySettings.GetInstance(); err == nil {
@@ -109,6 +114,9 @@ func (f *fakeCore) AddInbound(_ context.Context, request *command.AddInboundRequ
 func (f *fakeCore) RemoveInbound(_ context.Context, request *command.RemoveInboundRequest) (*command.RemoveInboundResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.refuse != nil {
+		return nil, f.refuse
+	}
 	if _, ok := f.inbounds[request.Tag]; !ok {
 		return nil, common.ErrNoClue
 	}
