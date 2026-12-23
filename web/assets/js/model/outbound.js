@@ -1108,10 +1108,10 @@ class UdpMask extends CommonClass {
 
     static xdnsDomains(settings = {}) {
         return [].concat(settings.domain || [], settings.domains || []).map(d => {
-            if (typeof d === 'string') return { names: [d], types: [] };
+            if (typeof d === 'string') return { names: [d], types: [], alphabet: '' };
             if (!d || typeof d !== 'object') return null;
             const { name, ...rest } = d;
-            return { names: d.names || (name ? [name] : []), ...rest, types: d.types || [] };
+            return { names: d.names || (name ? [name] : []), ...rest, types: d.types || [], alphabet: d.alphabet || '' };
         }).filter(Boolean);
     }
 

@@ -77,6 +77,8 @@ func TestCoreCheckInbounds(t *testing.T) {
 			hysteria(``, `,"finalmask":{"quicParams":{"initStreamReceiveWindow":16384}}`)},
 		{"xDNS edns0 out of range", kcp(`{"type":"xdns","settings":{"domains":[{"names":["t.example.com"],"edns0":100}]}}`),
 			kcp(`{"type":"xdns","settings":{"domains":[{"names":["t.example.com"],"edns0":1232}]}}`)},
+		{"xDNS alphabet with a repeated character", kcp(`{"type":"xdns","settings":{"domains":[{"names":["t.example.com"],"alphabet":"v9u8t0s1rqponmlkjihgfedcba76543V"}]}}`),
+			kcp(`{"type":"xdns","settings":{"domains":[{"names":["t.example.com"],"alphabet":"v9u8t0s1rqponmlkjihgfedcba765432"}]}}`)},
 		{"QUIC maxIncomingStreams below 8", hysteria(``, `,"finalmask":{"quicParams":{"maxIncomingStreams":4}}`),
 			hysteria(``, `,"finalmask":{"quicParams":{"maxIncomingStreams":8}}`)},
 		{"QUIC force-brutal without up", hysteria(``, `,"finalmask":{"quicParams":{"congestion":"force-brutal"}}`),

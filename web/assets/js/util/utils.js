@@ -191,6 +191,30 @@ class RandomUtil {
     }
 }
 
+// The 32 characters xDNS writes its data with in the names it asks for. The
+// core takes different letters and digits in any case, and uses base32's, a-z
+// and 2-7, when there are none.
+class XdnsAlphabet {
+    static isValid(alphabet) {
+        const text = (alphabet || '').toLowerCase();
+        return text === '' || (/^[a-z0-9]{32}$/.test(text) && new Set(text).size === 32);
+    }
+
+    // Always with 0, 1, 8 and 9, which base32 does not have: a firewall that
+    // looks for base32 names would let a mere reordering of it be found.
+    static random() {
+        const shuffle = chars => {
+            for (let i = chars.length - 1; i > 0; i--) {
+                const j = RandomUtil.randomInt(i + 1);
+                [chars[i], chars[j]] = [chars[j], chars[i]];
+            }
+            return chars;
+        };
+        const base32 = shuffle([...'abcdefghijklmnopqrstuvwxyz234567']);
+        return shuffle([...'0189', ...base32.slice(0, 28)]).join('');
+    }
+}
+
 class ObjectUtil {
     static getPropIgnoreCase(obj, prop) {
         for (const name in obj) {
