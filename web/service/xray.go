@@ -115,10 +115,6 @@ func ssServesServerKeyAlone(settings map[string]interface{}) bool {
 	return strings.HasPrefix(method, "2022-") && method != "2022-blake3-chacha20-poly1305"
 }
 
-func RemoveIndex(s []interface{}, index int) []interface{} {
-	return append(s[:index], s[index+1:]...)
-}
-
 func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 	templateConfig, err := s.settingService.GetXrayConfigTemplate()
 	if err != nil {
@@ -271,7 +267,7 @@ func (s *XrayService) RestartXray(isForce bool) error {
 	}
 
 	if p != nil && p.IsRunning() {
-		if !isForce && !isCoreOutOfStep.Load() && p.GetConfig().Equals(xrayConfig) {
+		if !isForce && !coreDiffers(p.GetConfig(), xrayConfig) {
 			logger.Debug("It does not need to restart xray")
 			return nil
 		}
@@ -286,6 +282,12 @@ func (s *XrayService) RestartXray(isForce bool) error {
 		return err
 	}
 	return nil
+}
+
+// coreDiffers reports whether a restart would change anything for a core that
+// was started with one config and should have the other.
+func coreDiffers(started, wanted *xray.Config) bool {
+	return isCoreOutOfStep.Load() || !started.Equals(wanted)
 }
 
 func (s *XrayService) StopXray() error {
@@ -324,18 +326,10 @@ func coreInbound(inbound *model.Inbound) (*xray.InboundConfig, bool, error) {
 	json.Unmarshal([]byte(inbound.Settings), &settings)
 	clients, ok := settings["clients"].([]interface{})
 	if ok {
-		// check users active or not
-		clientStats := inbound.ClientStats
-		for _, clientTraffic := range clientStats {
-			indexDecrease := 0
-			for index, client := range clients {
-				c := client.(map[string]interface{})
-				if c["email"] == clientTraffic.Email {
-					if !clientTraffic.Enable {
-						clients = RemoveIndex(clients, index-indexDecrease)
-						indexDecrease++
-					}
-				}
+		ranOut := map[string]bool{}
+		for _, clientTraffic := range inbound.ClientStats {
+			if !clientTraffic.Enable {
+				ranOut[clientTraffic.Email] = true
 			}
 		}
 
@@ -346,6 +340,9 @@ func coreInbound(inbound *model.Inbound) (*xray.InboundConfig, bool, error) {
 
 			c := client.(map[string]interface{})
 
+			if email, ok := c["email"].(string); ok && ranOut[email] {
+				continue
+			}
 			if c["enable"] != nil {
 				if enable, ok := c["enable"].(bool); ok && !enable {
 					continue

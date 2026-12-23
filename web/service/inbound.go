@@ -16,6 +16,8 @@ import (
 	"github.com/alireza0/x-ui/util/common"
 	"github.com/alireza0/x-ui/xray"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gorm.io/gorm"
 )
 
@@ -275,7 +277,7 @@ func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, boo
 	needRestart := false
 	if inbound.Enable {
 		s.xrayApi.Init(p.GetAPIAddr())
-		err1 := s.addToCore(*inbound)
+		err1 := s.addToCore(tx, *inbound)
 		if err1 == nil {
 			logger.Debug("New inbound added by api:", inbound.Tag)
 		} else {
@@ -312,7 +314,7 @@ func (s *InboundService) DelInbound(id int) (bool, error) {
 	result := db.Model(model.Inbound{}).Select("tag").Where("id = ? and enable = ?", id, true).First(&tag)
 	if result.Error == nil {
 		s.xrayApi.Init(p.GetAPIAddr())
-		err1 := s.xrayApi.DelInbound(tag)
+		_, err1 := s.takeFromCore(tag)
 		if err1 == nil {
 			logger.Debug("Inbound deleted by api:", tag)
 		} else {
@@ -428,17 +430,15 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (_ *model.Inbound
 	if unchanged && coreHas(func(api *xray.XrayAPI) (bool, error) { return api.HasInbound(tag) }) {
 		logger.Debug("Inbound unchanged for the core:", tag)
 	} else {
-		coreChanged = true
 		s.xrayApi.Init(p.GetAPIAddr())
-		if s.xrayApi.DelInbound(tag) == nil {
-			logger.Debug("Old inbound deleted by api:", tag)
-		}
-		if inbound.Enable {
-			updated := *oldInbound
-			err2 := tx.Where("inbound_id = ?", oldInbound.Id).Find(&updated.ClientStats).Error
-			if err2 == nil {
-				err2 = s.addToCore(updated)
-			}
+		removed, err2 := s.takeFromCore(tag)
+		coreChanged = removed || err2 != nil
+		if err2 != nil {
+			logger.Debug("Unable to delete old inbound by api:", err2)
+			needRestart = before.Enable || inbound.Enable
+		} else if inbound.Enable {
+			coreChanged = true
+			err2 = s.addToCore(tx, *oldInbound)
 			if err2 == nil {
 				logger.Debug("Updated inbound added by api:", oldInbound.Tag)
 			} else {
@@ -463,18 +463,43 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (_ *model.Inbound
 }
 
 // addToCore gives the running core an inbound as a restart would: without the
-// clients that are switched off or, by its ClientStats, have run out. The API
-// has to be connected.
-func (s *InboundService) addToCore(inbound model.Inbound) error {
-	config, include, err := coreInbound(&inbound)
-	if err != nil || !include {
+// clients that are switched off or, by their stored traffic, have run out. The
+// API has to be connected.
+func (s *InboundService) addToCore(tx *gorm.DB, inbound model.Inbound) error {
+	inbound.ClientStats = nil
+	if err := tx.Where("inbound_id = ?", inbound.Id).Find(&inbound.ClientStats).Error; err != nil {
 		return err
+	}
+	config, include, err := coreInbound(&inbound)
+	if err != nil {
+		return err
+	}
+	if !include {
+		// enabling one of its users fails and asks for a restart, which must
+		// not be skipped because the core was started with this very config
+		isCoreOutOfStep.Store(true)
+		return nil
 	}
 	raw, err := json.Marshal(config)
 	if err != nil {
 		return err
 	}
 	return s.xrayApi.AddInbound(raw)
+}
+
+// takeFromCore removes an inbound from the running core and reports whether it
+// was there: one that addToCore left out is not, which is no error. The API has
+// to be connected.
+func (s *InboundService) takeFromCore(tag string) (removed bool, err error) {
+	if err = s.xrayApi.DelInbound(tag); err == nil {
+		return true, nil
+	}
+	if status.Code(err) != codes.DeadlineExceeded {
+		if has, askErr := s.xrayApi.HasInbound(tag); askErr == nil && !has {
+			return false, nil
+		}
+	}
+	return false, err
 }
 
 func (s *InboundService) updateClientTraffics(tx *gorm.DB, oldInbound *model.Inbound, newInbound *model.Inbound) error {
@@ -904,7 +929,6 @@ func (s *InboundService) UpdateInboundClient(data *model.Inbound, clientId strin
 		// see, such as a new quota or expiry, leaves it alone
 		logger.Debug("Client unchanged for the core:", oldEmail)
 	} else if len(oldEmail) > 0 {
-		coreChanged = true
 		s.xrayApi.Init(p.GetAPIAddr())
 		if oldClients[clientIndex].Enable {
 			var onlineIPs []string
@@ -913,18 +937,21 @@ func (s *InboundService) UpdateInboundClient(data *model.Inbound, clientId strin
 			}
 			err1 := s.xrayApi.RemoveUser(oldInbound.Tag, oldEmail)
 			if err1 == nil {
+				coreChanged = true
 				logger.Debug("Old client deleted by api:", oldEmail)
 				blockIPsForPort(onlineIPs, uint16(oldInbound.Port))
 			} else {
 				if strings.Contains(err1.Error(), fmt.Sprintf("User %s not found.", oldEmail)) {
 					logger.Debug("User is already deleted. Nothing to do more...")
 				} else {
+					coreChanged = true
 					logger.Debug("Error in deleting client by api:", err1)
 					needRestart = true
 				}
 			}
 		}
 		if clients[0].Enable {
+			coreChanged = true
 			err1 := s.xrayApi.AddUser(string(oldInbound.Protocol), oldInbound.Tag, xrayUserPayload(oldSettings, &clients[0]))
 			if err1 == nil {
 				logger.Debug("Client edited by api:", clients[0].Email)
@@ -1274,7 +1301,7 @@ func (s *InboundService) disableInvalidInbounds(tx *gorm.DB) (bool, int64, error
 		}
 		s.xrayApi.Init(p.GetAPIAddr())
 		for _, tag := range tags {
-			err1 := s.xrayApi.DelInbound(tag)
+			_, err1 := s.takeFromCore(tag)
 			if err1 == nil {
 				logger.Debug("Inbound disabled by api:", tag)
 			} else {

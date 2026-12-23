@@ -11,6 +11,7 @@ import (
 	"github.com/alireza0/x-ui/xray"
 
 	"github.com/xtls/xray-core/app/proxyman/command"
+	"github.com/xtls/xray-core/common"
 	"github.com/xtls/xray-core/common/protocol"
 	"github.com/xtls/xray-core/core/configpb"
 	"google.golang.org/grpc"
@@ -108,6 +109,9 @@ func (f *fakeCore) AddInbound(_ context.Context, request *command.AddInboundRequ
 func (f *fakeCore) RemoveInbound(_ context.Context, request *command.RemoveInboundRequest) (*command.RemoveInboundResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if _, ok := f.inbounds[request.Tag]; !ok {
+		return nil, common.ErrNoClue
+	}
 	f.changes = append(f.changes, "remove "+request.Tag)
 	delete(f.inbounds, request.Tag)
 	return &command.RemoveInboundResponse{}, nil
@@ -120,7 +124,10 @@ func (f *fakeCore) AlterInbound(_ context.Context, request *command.AlterInbound
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	emails := f.inbounds[request.Tag]
+	emails, ok := f.inbounds[request.Tag]
+	if !ok {
+		return nil, errors.New("failed to get handler: " + request.Tag)
+	}
 	switch operation := operation.(type) {
 	case *command.AddUserOperation:
 		f.changes = append(f.changes, "add "+operation.User.Email)

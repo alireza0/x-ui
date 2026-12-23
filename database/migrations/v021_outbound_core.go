@@ -11,12 +11,11 @@ import (
 // It refuses, and with that keeps all of Xray from starting: the nested
 // "vnext" and "servers" of an outbound, the "brutal" congestion outside
 // Hysteria, an XHTTP "scMaxEachPostBytes" range starting at 0, an XMC password
-// of more than 113 bytes and an xDNS name that is empty or has a part of more
-// than 63 bytes. It ignores
-// an outbound's "mux", which becomes "multiplex" in the settings of VLESS and
-// VMess, and it deprecates freedom's "finalRules" and "proxyProtocol". Up to
-// v1.16.0 the panel's form saved "mux" and "finalRules"; "proxyProtocol" could
-// come only through the API.
+// of more than 113 bytes and an xDNS name that no DNS query can carry. It
+// ignores an outbound's "mux", which becomes "multiplex" in the settings of
+// VLESS and VMess, and it deprecates freedom's "finalRules" and
+// "proxyProtocol". Up to v1.16.0 the panel's form saved "mux" and "finalRules";
+// "proxyProtocol" could come only through the API.
 func migrateV021OutboundCore(db *gorm.DB) error {
 	fixStream := func(stream map[string]any) bool {
 		fixed := xray.FixRefusedStreamValues(stream)

@@ -321,9 +321,10 @@ func ShortenXMCPasswords(stream map[string]any) bool {
 const maxDNSLabel = 63
 
 // FixXDNSNames makes the names of xDNS masks ones Xray-core v26.12.22 takes: it
-// refuses an empty name and one with a part of more than 63 bytes, which keeps
-// all of Xray from starting. No DNS query can carry such a name, so the mask
-// never worked, and it stays that way instead of leaving the port without it.
+// refuses a name that is empty, has an empty part or one of more than 63 bytes,
+// or is over the limits of its domain, which keeps all of Xray from starting.
+// Such a mask never worked, and with the name dnsName puts there it stays that
+// way instead of leaving the port without it.
 // Like ShortenXMCPasswords, it is for stored rows.
 func FixXDNSNames(stream map[string]any) bool {
 	changed := false
@@ -356,6 +357,7 @@ func FixXDNSNames(stream map[string]any) bool {
 
 // dnsName returns the name as it is when the core takes it within the domain's
 // limits, else with its long parts cut, else a reserved name that is nobody's.
+// Limits that leave no room for any name are not its business.
 func dnsName(name string, domain map[string]any) string {
 	limit := func(key string, unset int) int {
 		if value, _ := domain[key].(float64); value > 0 {
@@ -380,7 +382,10 @@ func dnsName(name string, domain map[string]any) string {
 			return cut
 		}
 	}
-	return "invalid"
+	if taken("invalid") {
+		return "invalid"
+	}
+	return name
 }
 
 func replaceBrutal(quic map[string]any) bool {

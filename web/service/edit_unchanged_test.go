@@ -90,7 +90,7 @@ func TestSavingAgainBringsBackWhatTheCoreLost(t *testing.T) {
 	if _, needRestart, err := service.UpdateInbound(edited); err != nil || needRestart {
 		t.Fatalf("UpdateInbound: needRestart = %v, err = %v", needRestart, err)
 	}
-	if changes := fake.took(); !slices.Equal(changes, []string{"remove " + inbound.Tag, "add " + inbound.Tag}) {
+	if changes := fake.took(); !slices.Equal(changes, []string{"add " + inbound.Tag}) {
 		t.Fatalf("changes in the core: %v", changes)
 	}
 }
@@ -410,8 +410,8 @@ func TestEditThatIsNotSaved(t *testing.T) {
 			if len(fake.took()) == 0 {
 				t.Fatal("the edit did not reach the core, so this tests nothing")
 			}
-			if !isCoreOutOfStep.Load() || !isNeedXrayRestart.Load() {
-				t.Error("no restart was asked for")
+			if same := (&xray.Config{}); !isNeedXrayRestart.Load() || !coreDiffers(same, same) {
+				t.Error("no restart was asked for, or it would be skipped")
 			}
 		})
 	}
@@ -591,5 +591,117 @@ func TestChangedShadowsocks2022WithoutUsersStaysOut(t *testing.T) {
 	}
 	if changes := fake.took(); !slices.Equal(changes, []string{"remove inbound-1001"}) {
 		t.Errorf("changes in the core: %v", changes)
+	}
+}
+
+// The core may have been started with the config that enabling the client of a
+// left out inbound leads back to, and still has to be restarted for it.
+func TestLeftOutInboundComesBack(t *testing.T) {
+	inbound := seedEditInbound(t)
+	settings := func(enable string) string {
+		return `{"method":"2022-blake3-aes-128-gcm","password":"c2VydmVyLWtleS0xNmJ5dA==","network":"tcp,udp",
+			"clients":[{"email":"alice","password":"dXNlci1rZXktMTZieXRlcw==","enable":` + enable + `}]}`
+	}
+	if err := database.GetDB().Model(inbound).Updates(map[string]any{"protocol": "shadowsocks", "enable": false, "settings": settings("false")}).Error; err != nil {
+		t.Fatal(err)
+	}
+	fake := startFakeCore(t, map[string][]string{})
+	t.Cleanup(func() { isCoreOutOfStep.Store(false) })
+	isCoreOutOfStep.Store(false)
+	service := &InboundService{}
+	edited, err := service.GetInbound(inbound.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited.Enable = true
+	if _, needRestart, err := service.UpdateInbound(edited); err != nil || needRestart {
+		t.Fatalf("UpdateInbound: needRestart = %v, err = %v", needRestart, err)
+	}
+	needRestart, err := service.UpdateInboundClient(&model.Inbound{Id: inbound.Id, Settings: settings("true")}, "alice")
+	if same := (&xray.Config{}); err != nil || !needRestart || !coreDiffers(same, same) {
+		t.Errorf("enabling the client: needRestart = %v, differs = %v, err = %v", needRestart, coreDiffers(same, same), err)
+	}
+	if changes := fake.took(); len(changes) != 0 {
+		t.Errorf("changes in the core: %v", changes)
+	}
+}
+
+// A client sent through the API without "enable" is stored as switched off.
+func TestAddedInboundLeavesOutDisabledClients(t *testing.T) {
+	seedEditInbound(t)
+	fake := startFakeCore(t, map[string][]string{})
+	added := &model.Inbound{UserId: 1, Port: 1003, Tag: "inbound-1003", Protocol: model.VLESS, Enable: true,
+		Settings: `{"decryption":"none","clients":[{"id":"11111111-2222-3333-4444-555555555501","email":"on","enable":true},
+			{"id":"11111111-2222-3333-4444-555555555502","email":"off","enable":false},
+			{"id":"11111111-2222-3333-4444-555555555503","email":"nokey"}]}`,
+		StreamSettings: `{"network":"tcp","security":"none"}`, Sniffing: `{"enabled":false}`}
+	if _, needRestart, err := (&InboundService{}).AddInbound(added); err != nil || needRestart {
+		t.Fatalf("AddInbound: needRestart = %v, err = %v", needRestart, err)
+	}
+	if got := fake.users(added.Tag); !slices.Equal(got, []string{"on"}) {
+		t.Errorf("clients in the core = %v", got)
+	}
+}
+
+// Taking away an inbound that the core does not have is no reason to restart
+// it, which would close the connections of all others.
+func TestInboundTheCoreDoesNotHaveGoesQuietly(t *testing.T) {
+	for name, remove := range map[string]func(service *InboundService, inbound *model.Inbound) (bool, error){
+		"deleted": func(service *InboundService, inbound *model.Inbound) (bool, error) {
+			return service.DelInbound(inbound.Id)
+		},
+		"expired": func(service *InboundService, inbound *model.Inbound) (bool, error) {
+			if err := database.GetDB().Model(inbound).Update("expiry_time", 1).Error; err != nil {
+				return false, err
+			}
+			err, needRestart := service.AddTraffic(nil, nil)
+			return needRestart, err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inbound := seedEditInbound(t)
+			startFakeCore(t, map[string][]string{})
+			if needRestart, err := remove(&InboundService{}, inbound); err != nil || needRestart {
+				t.Errorf("needRestart = %v, err = %v", needRestart, err)
+			}
+		})
+	}
+}
+
+// An edit that is not saved and never reached the core needs no restart.
+func TestEditThatIsNotSavedNorSeen(t *testing.T) {
+	for name, edit := range map[string]func(service *InboundService, inbound *model.Inbound) error{
+		"client": func(service *InboundService, inbound *model.Inbound) error {
+			_, err := service.UpdateInboundClient(&model.Inbound{Id: inbound.Id,
+				Settings: `{"clients":[{"id":"` + editTestID + `","email":"alice","enable":false,"totalGB":5}]}`}, editTestID)
+			return err
+		},
+		"inbound": func(service *InboundService, inbound *model.Inbound) error {
+			edited := *inbound
+			edited.Remark = "new"
+			_, _, err := service.UpdateInbound(&edited)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inbound := seedEditInbound(t)
+			inbound.Enable = false
+			inbound.Settings = strings.Replace(inbound.Settings, `"enable":true`, `"enable":false`, 1)
+			if err := database.GetDB().Save(inbound).Error; err != nil {
+				t.Fatal(err)
+			}
+			startFakeCore(t, map[string][]string{})
+			t.Cleanup(func() { isCoreOutOfStep.Store(false) })
+			isCoreOutOfStep.Store(false)
+			release := failCommits(t)
+			err := edit(&InboundService{}, inbound)
+			release()
+			if err == nil {
+				t.Fatal("reported as saved")
+			}
+			if isCoreOutOfStep.Load() {
+				t.Error("a restart was asked for")
+			}
+		})
 	}
 }

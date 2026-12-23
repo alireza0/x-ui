@@ -180,6 +180,12 @@ func TestFixXDNSNames(t *testing.T) {
 			t.Errorf("%q became %q", name, got)
 		}
 	}
+	for limits, want := range map[string]string{`"lenLimit":44`: "t.example.com", `"lenLimit":43`: "invalid", `"lenLimit":37`: "t.example.com"} {
+		domain := streamFrom(t, `{`+limits+`}`)
+		if got := dnsName("t.example.com", domain); got != want {
+			t.Errorf("%s: %q", limits, got)
+		}
+	}
 	// long labels of other scripts, whose encoded form does not survive every cut
 	random := rand.New(rand.NewPCG(1, 2))
 	for range 400 {
