@@ -175,8 +175,29 @@ func (s *XrayService) GetXrayConfig() (*xray.Config, error) {
 		return nil, err
 	}
 	xrayConfig.RouterConfig = mergedRouting
+	xrayConfig.DNSConfig = dnsWithServer(xrayConfig.DNSConfig)
 
 	return xrayConfig, nil
+}
+
+// dnsWithServer names the system resolver in a DNS section without servers,
+// which is what turning DNS on in the panel stores. The core falls back to the
+// same resolver there, but in v26.12.22 without a timeout, so every lookup
+// fails at once.
+func dnsWithServer(raw json_util.RawMessage) json_util.RawMessage {
+	var dns map[string]any
+	if len(raw) == 0 || json.Unmarshal(raw, &dns) != nil || dns == nil {
+		return raw
+	}
+	if servers, ok := dns["servers"].([]any); dns["servers"] != nil && (!ok || len(servers) > 0) {
+		return raw
+	}
+	dns["servers"] = []any{"localhost"}
+	modified, err := json.Marshal(dns)
+	if err != nil {
+		return raw
+	}
+	return json_util.RawMessage(modified)
 }
 
 func (s *XrayService) mergeRoutingRules(routerConfig json_util.RawMessage) (json_util.RawMessage, error) {

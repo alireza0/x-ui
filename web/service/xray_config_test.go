@@ -269,3 +269,20 @@ func TestInboundExtraPorts(t *testing.T) {
 		t.Error("a reversed range was accepted")
 	}
 }
+
+// v26.12.22 fails every lookup of a DNS section without servers.
+func TestDNSWithServer(t *testing.T) {
+	for raw, want := range map[string]string{
+		``:                          ``,
+		`null`:                      `null`,
+		`{}`:                        `{"servers":["localhost"]}`,
+		`{"servers":[]}`:            `{"servers":["localhost"]}`,
+		`{"servers":null}`:          `{"servers":["localhost"]}`,
+		`{"servers":["1.1.1.1"]}`:   `{"servers":["1.1.1.1"]}`,
+		`{"hosts":{"a":"1.1.1.1"}}`: `{"hosts":{"a":"1.1.1.1"},"servers":["localhost"]}`,
+	} {
+		if got := string(dnsWithServer([]byte(raw))); got != want {
+			t.Errorf("dnsWithServer(%s) = %s", raw, got)
+		}
+	}
+}
