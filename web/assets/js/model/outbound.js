@@ -2583,6 +2583,27 @@ Outbound.FreedomSettings = class extends CommonClass {
     }
 };
 
+// What a blocked connection is answered with before it is closed: a freedom
+// firewall rule's "reply" and blackhole's "response" are the same object.
+Outbound.BlockReply = class extends CommonClass {
+    constructor(type = '', customResponseData = '') {
+        super();
+        this.type = type;
+        this.customResponseData = customResponseData;
+    }
+
+    static fromJson(json) {
+        return new Outbound.BlockReply((json?.type || '').toLowerCase(), json?.customResponseData || '');
+    }
+
+    toJson() {
+        if (!this.type) return undefined;
+        const reply = { type: this.type };
+        if (this.type === 'custom') reply.customResponseData = this.customResponseData.replace(/\s+/g, '');
+        return reply;
+    }
+};
+
 Outbound.FreedomSettings.FirewallRule = class extends CommonClass {
     constructor(
         action = 'block',
@@ -2591,7 +2612,7 @@ Outbound.FreedomSettings.FirewallRule = class extends CommonClass {
         ip = '',
         delay = '',
         logLevel = '',
-        reply = undefined,
+        reply = new Outbound.BlockReply(),
     ) {
         super();
         this.action = action;
@@ -2612,7 +2633,7 @@ Outbound.FreedomSettings.FirewallRule = class extends CommonClass {
             // "blockDelay" is what Xray-core v26.11.9 renamed to "delay"
             json.delay ?? json.blockDelay,
             json.logLevel,
-            json.reply,
+            Outbound.BlockReply.fromJson(json.reply),
         );
     }
 
@@ -2626,30 +2647,23 @@ Outbound.FreedomSettings.FirewallRule = class extends CommonClass {
             ip: ObjectUtil.isEmpty(this.ip) ? undefined : this.ip.split(',').map(s => s.trim()).filter(s => s.length > 0),
             delay: block ? CommonClass.shrinkObject(this.delay) : undefined,
             logLevel: block ? CommonClass.shrinkObject(this.logLevel) : undefined,
-            reply: block ? this.reply : undefined,
+            reply: block ? this.reply.toJson() : undefined,
         };
     }
 };
 
 Outbound.BlackholeSettings = class extends CommonClass {
-    constructor(type, customResponseData = '') {
+    constructor(response = new Outbound.BlockReply()) {
         super();
-        this.type = type;
-        this.customResponseData = customResponseData;
+        this.response = response;
     }
 
     static fromJson(json = {}) {
-        return new Outbound.BlackholeSettings(
-            json.response ? json.response.type : undefined,
-            json.response?.customResponseData ?? '',
-        );
+        return new Outbound.BlackholeSettings(Outbound.BlockReply.fromJson(json.response));
     }
 
     toJson() {
-        if (ObjectUtil.isEmpty(this.type)) return { response: undefined };
-        const response = { type: this.type };
-        if (this.type === 'custom') response.customResponseData = this.customResponseData.replace(/\s+/g, '');
-        return { response };
+        return { response: this.response.toJson() };
     }
 };
 // The traffic a loopback sends back in can be sniffed as it enters, the way
