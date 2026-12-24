@@ -435,7 +435,6 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (_ *model.Inbound
 			logger.Debug("Unable to delete old inbound by api:", err2)
 			// a disabled inbound that stays so has no place in the core
 			if needRestart = before.Enable || inbound.Enable; needRestart {
-				coreChanged = true
 				restartOutOfStep()
 			}
 		} else if inbound.Enable {
@@ -493,11 +492,15 @@ func (s *InboundService) addToCore(tx *gorm.DB, inbound model.Inbound) error {
 // addUserToCore adds a user to an inbound of the running core. Where that fails
 // because the core is without an enabled inbound, as with one that addToCore
 // left out, it asks for a restart that is not skipped: the core may have been
-// started with the very config that this user leads back to. Once that restart
-// is asked for, the core is not asked again.
-func addUserToCore(api *xray.XrayAPI, inbound *model.Inbound, user map[string]interface{}) error {
+// started with the very config that this user leads back to. The core is asked
+// about an inbound once for all the users that share asked, which holds the
+// tags asked about and may be nil for a single user.
+func addUserToCore(api *xray.XrayAPI, inbound *model.Inbound, user map[string]interface{}, asked map[string]bool) error {
 	err := api.AddUser(string(inbound.Protocol), inbound.Tag, user)
-	if err != nil && inbound.Enable && !isCoreOutOfStep.Load() {
+	if err != nil && inbound.Enable && !asked[inbound.Tag] {
+		if asked != nil {
+			asked[inbound.Tag] = true
+		}
 		if has, askErr := api.HasInbound(inbound.Tag); askErr == nil && !has {
 			restartOutOfStep()
 		}
@@ -693,11 +696,12 @@ func (s *InboundService) AddInboundClient(data *model.Inbound) (bool, error) {
 
 	needRestart := false
 	s.xrayApi.Init(p.GetAPIAddr())
+	asked := map[string]bool{}
 	for _, client := range clients {
 		if len(client.Email) > 0 {
 			s.AddClientStat(tx, data.Id, &client)
 			if client.Enable {
-				err1 := addUserToCore(&s.xrayApi, oldInbound, xrayUserPayload(oldSettings, &client))
+				err1 := addUserToCore(&s.xrayApi, oldInbound, xrayUserPayload(oldSettings, &client), asked)
 				if err1 == nil {
 					logger.Debug("Client added by api:", client.Email)
 				} else {
@@ -971,7 +975,7 @@ func (s *InboundService) UpdateInboundClient(data *model.Inbound, clientId strin
 		}
 		if clients[0].Enable {
 			coreChanged = true
-			err1 := addUserToCore(&s.xrayApi, oldInbound, xrayUserPayload(oldSettings, &clients[0]))
+			err1 := addUserToCore(&s.xrayApi, oldInbound, xrayUserPayload(oldSettings, &clients[0]), nil)
 			if err1 == nil {
 				logger.Debug("Client edited by api:", clients[0].Email)
 			} else {
@@ -1292,8 +1296,9 @@ func (s *InboundService) autoRenewClients(tx *gorm.DB) (bool, int64, error) {
 		if err1 != nil {
 			return true, int64(len(traffics)), nil
 		}
+		asked := map[string]bool{}
 		for _, clientToAdd := range clientsToAdd {
-			err1 = addUserToCore(&s.xrayApi, clientToAdd.inbound, clientToAdd.client)
+			err1 = addUserToCore(&s.xrayApi, clientToAdd.inbound, clientToAdd.client, asked)
 			if err1 != nil {
 				needRestart = true
 			}
@@ -1456,7 +1461,7 @@ func (s *InboundService) ResetClientTraffic(id int, clientEmail string) (bool, e
 					return false, err
 				}
 				s.xrayApi.Init(p.GetAPIAddr())
-				err1 := addUserToCore(&s.xrayApi, inbound, xrayUserPayload(oldSettings, &client))
+				err1 := addUserToCore(&s.xrayApi, inbound, xrayUserPayload(oldSettings, &client), nil)
 				if err1 == nil {
 					logger.Debug("Client enabled due to reset traffic:", clientEmail)
 				} else {
@@ -1544,8 +1549,9 @@ func (s *InboundService) ResetAllClientTraffics(id int) (needRestart bool, err e
 		logger.Debug("Unable to enable clients by api:", err1)
 		return true, nil
 	}
+	asked := map[string]bool{}
 	for _, user := range users {
-		if err1 := addUserToCore(&api, &model.Inbound{Protocol: model.Protocol(user.protocol), Tag: user.tag, Enable: true}, user.payload); err1 != nil {
+		if err1 := addUserToCore(&api, &model.Inbound{Protocol: model.Protocol(user.protocol), Tag: user.tag, Enable: true}, user.payload, asked); err1 != nil {
 			logger.Debug("Error in enabling client by api:", err1)
 			needRestart = true
 		} else {

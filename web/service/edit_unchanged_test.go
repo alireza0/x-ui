@@ -716,6 +716,21 @@ func TestRemovalTheCoreDidNotAnswerFor(t *testing.T) {
 			err, needRestart := service.AddTraffic(nil, nil)
 			return needRestart, err
 		}},
+		"disabled": {true, func(service *InboundService, inbound *model.Inbound) (bool, error) {
+			edited := *inbound
+			edited.Enable = false
+			_, needRestart, err := service.UpdateInbound(&edited)
+			return needRestart, err
+		}},
+		"enabled": {true, func(service *InboundService, inbound *model.Inbound) (bool, error) {
+			if err := database.GetDB().Model(inbound).Update("enable", false).Error; err != nil {
+				return false, err
+			}
+			edited := *inbound
+			edited.Enable = true
+			_, needRestart, err := service.UpdateInbound(&edited)
+			return needRestart, err
+		}},
 		"edited while disabled": {false, func(service *InboundService, inbound *model.Inbound) (bool, error) {
 			if err := database.GetDB().Model(inbound).Update("enable", false).Error; err != nil {
 				return false, err
@@ -746,14 +761,51 @@ func TestRemovalTheCoreDidNotAnswerFor(t *testing.T) {
 	}
 }
 
+// A late answer about a disabled inbound that stays so is no reason to restart
+// the core either when the edit then is not saved.
+func TestEditOfDisabledInboundThatIsNotSaved(t *testing.T) {
+	inbound := seedEditInbound(t)
+	if err := database.GetDB().Model(inbound).Update("enable", false).Error; err != nil {
+		t.Fatal(err)
+	}
+	startFakeCore(t, map[string][]string{}).refuse = status.Error(codes.DeadlineExceeded, "too late")
+	t.Cleanup(func() {
+		isCoreOutOfStep.Store(false)
+		isNeedXrayRestart.Store(false)
+	})
+	isCoreOutOfStep.Store(false)
+	isNeedXrayRestart.Store(false)
+	edited := *inbound
+	edited.Enable = false
+	edited.Remark = "new"
+	release := failCommits(t)
+	_, _, err := (&InboundService{}).UpdateInbound(&edited)
+	release()
+	if err == nil {
+		t.Fatal("reported as saved")
+	}
+	if same := (&xray.Config{}); isNeedXrayRestart.Load() || coreDiffers(same, same) {
+		t.Error("a restart was asked for")
+	}
+}
+
 // A renewal gives a client new time, and does not switch on one that the admin
-// switched off.
+// switched off. A client that does not say counts as switched on, as in the
+// config.
 func TestRenewalLeavesSwitchedOffClientOut(t *testing.T) {
-	for name, enable := range map[string]bool{"switched off": false, "run out": true} {
+	for name, test := range map[string]struct {
+		field  string
+		enable bool
+	}{
+		"switched off": {`"enable":false,`, false},
+		"run out":      {`"enable":true,`, true},
+		"not saying":   {``, true},
+	} {
 		t.Run(name, func(t *testing.T) {
+			enable := test.enable
 			inbound := seedEditInbound(t)
 			db := database.GetDB()
-			settings := `{"clients":[{"id":"` + editTestID + `","email":"alice","enable":` + strconv.FormatBool(enable) + `,"reset":1,"expiryTime":1}],"decryption":"none"}`
+			settings := `{"clients":[{"id":"` + editTestID + `","email":"alice",` + test.field + `"reset":1,"expiryTime":1}],"decryption":"none"}`
 			if err := db.Model(inbound).Update("settings", settings).Error; err != nil {
 				t.Fatal(err)
 			}
@@ -845,9 +897,32 @@ func TestClientTheCoreDoesNotTake(t *testing.T) {
 	}
 }
 
-// With many clients to bring back to an inbound that the core does not have,
-// the first answer about it is enough.
+// With many clients that the core does not take for one inbound, it is asked
+// about that inbound once, whatever it answers.
 func TestCoreIsAskedOnceForItsInbounds(t *testing.T) {
+	for name, test := range map[string]struct {
+		outOfStep bool
+		start     func(t *testing.T) *fakeCore
+	}{
+		"without the inbound": {true, func(t *testing.T) *fakeCore { return startFakeCore(t, map[string][]string{}) }},
+		"that refuses the clients": {false, func(t *testing.T) *fakeCore {
+			fake := startFakeCore(t, map[string][]string{"inbound-1001": {}})
+			fake.noUser = errors.New("User already exists.")
+			return fake
+		}},
+		"that does not say": {false, func(t *testing.T) *fakeCore {
+			fake := startFakeCore(t, map[string][]string{})
+			fake.noList = status.Error(codes.DeadlineExceeded, "too late")
+			return fake
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			askedOnce(t, test.start, test.outOfStep)
+		})
+	}
+}
+
+func askedOnce(t *testing.T, start func(t *testing.T) *fakeCore, outOfStep bool) {
 	inbound := seedEditInbound(t)
 	db := database.GetDB()
 	settings := `{"clients":[{"id":"` + editTestID + `","email":"alice","enable":true},
@@ -864,7 +939,7 @@ func TestCoreIsAskedOnceForItsInbounds(t *testing.T) {
 	if err := db.Model(xray.ClientTraffic{}).Where("inbound_id = ?", inbound.Id).Update("enable", false).Error; err != nil {
 		t.Fatal(err)
 	}
-	fake := startFakeCore(t, map[string][]string{})
+	fake := start(t)
 	t.Cleanup(func() {
 		isCoreOutOfStep.Store(false)
 		isNeedXrayRestart.Store(false)
@@ -875,7 +950,7 @@ func TestCoreIsAskedOnceForItsInbounds(t *testing.T) {
 	}
 	fake.mu.Lock()
 	defer fake.mu.Unlock()
-	if same := (&xray.Config{}); fake.lists != 1 || !coreDiffers(same, same) {
+	if same := (&xray.Config{}); fake.lists != 1 || coreDiffers(same, same) != outOfStep {
 		t.Errorf("asked %v times, differs = %v", fake.lists, coreDiffers(same, same))
 	}
 }
