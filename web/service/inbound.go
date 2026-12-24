@@ -317,6 +317,7 @@ func (s *InboundService) DelInbound(id int) (bool, error) {
 		} else {
 			logger.Debug("Unable to delete inbound by api:", err1)
 			needRestart = true
+			restartOutOfStep()
 		}
 		s.xrayApi.Close()
 	} else {
@@ -429,10 +430,14 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (_ *model.Inbound
 	} else {
 		s.xrayApi.Init(p.GetAPIAddr())
 		removed, err2 := s.takeFromCore(tag)
-		coreChanged = removed || err2 != nil
+		coreChanged = removed
 		if err2 != nil {
 			logger.Debug("Unable to delete old inbound by api:", err2)
-			needRestart = before.Enable || inbound.Enable
+			// a disabled inbound that stays so has no place in the core
+			if needRestart = before.Enable || inbound.Enable; needRestart {
+				coreChanged = true
+				restartOutOfStep()
+			}
 		} else if inbound.Enable {
 			coreChanged = true
 			if err2 = s.addToCore(tx, *oldInbound); err2 != nil {
@@ -488,10 +493,11 @@ func (s *InboundService) addToCore(tx *gorm.DB, inbound model.Inbound) error {
 // addUserToCore adds a user to an inbound of the running core. Where that fails
 // because the core is without an enabled inbound, as with one that addToCore
 // left out, it asks for a restart that is not skipped: the core may have been
-// started with the very config that this user leads back to.
+// started with the very config that this user leads back to. Once that restart
+// is asked for, the core is not asked again.
 func addUserToCore(api *xray.XrayAPI, inbound *model.Inbound, user map[string]interface{}) error {
 	err := api.AddUser(string(inbound.Protocol), inbound.Tag, user)
-	if err != nil && inbound.Enable {
+	if err != nil && inbound.Enable && !isCoreOutOfStep.Load() {
 		if has, askErr := api.HasInbound(inbound.Tag); askErr == nil && !has {
 			restartOutOfStep()
 		}
@@ -501,8 +507,8 @@ func addUserToCore(api *xray.XrayAPI, inbound *model.Inbound, user map[string]in
 
 // takeFromCore removes an inbound from the running core and reports whether it
 // was there: one that addToCore left out is not, which is no error. After an
-// error nobody knows what the core has, so the restart is not to be skipped.
-// The API has to be connected.
+// error nobody knows what the core has: where it should have had the inbound,
+// the caller asks for a restart that is not skipped. The API has to be connected.
 func (s *InboundService) takeFromCore(tag string) (removed bool, err error) {
 	if err = s.xrayApi.DelInbound(tag); err == nil {
 		return true, nil
@@ -512,7 +518,6 @@ func (s *InboundService) takeFromCore(tag string) (removed bool, err error) {
 			return false, nil
 		}
 	}
-	restartOutOfStep()
 	return false, err
 }
 
@@ -1248,7 +1253,8 @@ func (s *InboundService) autoRenewClients(tx *gorm.DB) (bool, int64, error) {
 					traffics[traffic_index].ExpiryTime = newExpiryTime
 					traffics[traffic_index].Down = 0
 					traffics[traffic_index].Up = 0
-					if !traffic.Enable {
+					// the row of a client that is switched off says so, and stays
+					if enable, ok := c["enable"].(bool); !traffic.Enable && (!ok || enable) {
 						traffics[traffic_index].Enable = true
 						clientsToAdd = append(clientsToAdd,
 							struct {
@@ -1318,6 +1324,7 @@ func (s *InboundService) disableInvalidInbounds(tx *gorm.DB) (bool, int64, error
 			} else {
 				logger.Debug("Error in disabling inbound by api:", err1)
 				needRestart = true
+				restartOutOfStep()
 			}
 		}
 		s.xrayApi.Close()

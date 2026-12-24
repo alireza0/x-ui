@@ -26,6 +26,9 @@ type fakeCore struct {
 	refuse   error               // the answer to the removal of an inbound, if set
 	noAdd    error               // the answer to the adding of an inbound, if set
 	changes  []string
+	noUser   error // the answer to the adding of a user, if set
+	noList   error // the answer to the question for the inbounds, if set
+	lists    int   // how often the inbounds were asked for
 }
 
 // startFakeCore puts a fake core in the place of the running one.
@@ -72,6 +75,10 @@ func (f *fakeCore) has(tag, email string) bool {
 func (f *fakeCore) ListInbounds(context.Context, *command.ListInboundsRequest) (*command.ListInboundsResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.lists++
+	if f.noList != nil {
+		return nil, f.noList
+	}
 	response := &command.ListInboundsResponse{}
 	for tag := range f.inbounds {
 		response.Inbounds = append(response.Inbounds, &configpb.InboundHandlerConfig{Tag: tag})
@@ -138,6 +145,9 @@ func (f *fakeCore) AlterInbound(_ context.Context, request *command.AlterInbound
 	}
 	switch operation := operation.(type) {
 	case *command.AddUserOperation:
+		if f.noUser != nil {
+			return nil, f.noUser
+		}
 		f.changes = append(f.changes, "add "+operation.User.Email)
 		f.inbounds[request.Tag] = append(emails, operation.User.Email)
 	case *command.RemoveUserOperation:
