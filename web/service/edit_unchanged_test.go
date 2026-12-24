@@ -832,8 +832,9 @@ func TestRenewalLeavesSwitchedOffClientOut(t *testing.T) {
 }
 
 // A client that cannot be added because the core is without its inbound is a
-// reason for a restart that is not skipped. One that the core refuses for an
-// inbound it has is not, nor is one of which the core does not say.
+// reason for a restart that is not skipped, and so is one for an inbound of
+// which the core does not say. One that the core refuses for an inbound it has
+// is not.
 func TestClientTheCoreDoesNotTake(t *testing.T) {
 	paths := map[string]func(service *InboundService, inbound *model.Inbound) (bool, error){
 		"added": func(service *InboundService, inbound *model.Inbound) (bool, error) {
@@ -874,7 +875,7 @@ func TestClientTheCoreDoesNotTake(t *testing.T) {
 		"that refuses the client": {false, func(t *testing.T) {
 			startFakeCore(t, map[string][]string{"inbound-1001": {}}).noUser = errors.New("User already exists.")
 		}},
-		"that does not say": {false, func(t *testing.T) {
+		"that does not say": {true, func(t *testing.T) {
 			startFakeCore(t, map[string][]string{}).noList = status.Error(codes.DeadlineExceeded, "too late")
 		}},
 	}
@@ -910,24 +911,44 @@ func TestCoreIsAskedOnceForItsInbounds(t *testing.T) {
 			fake.noUser = errors.New("User already exists.")
 			return fake
 		}},
-		"that does not say": {false, func(t *testing.T) *fakeCore {
+		"that does not say": {true, func(t *testing.T) *fakeCore {
 			fake := startFakeCore(t, map[string][]string{})
 			fake.noList = status.Error(codes.DeadlineExceeded, "too late")
 			return fake
 		}},
 	} {
-		t.Run(name, func(t *testing.T) {
-			askedOnce(t, test.start, test.outOfStep)
-		})
+		for pathName, path := range map[string]func(service *InboundService, inbound *model.Inbound) (bool, error){
+			"reset": func(service *InboundService, inbound *model.Inbound) (bool, error) {
+				return service.ResetAllClientTraffics(-1)
+			},
+			"renewed": func(service *InboundService, inbound *model.Inbound) (bool, error) {
+				if err := database.GetDB().Model(xray.ClientTraffic{}).Where("inbound_id = ?", inbound.Id).
+					Updates(map[string]any{"reset": 1, "expiry_time": 1}).Error; err != nil {
+					return false, err
+				}
+				err, needRestart := service.AddTraffic(nil, nil)
+				return needRestart, err
+			},
+			"added": func(service *InboundService, inbound *model.Inbound) (bool, error) {
+				return service.AddInboundClient(&model.Inbound{Id: inbound.Id,
+					Settings: `{"clients":[{"id":"11111111-2222-3333-4444-555555555561","email":"dave","enable":true},
+						{"id":"11111111-2222-3333-4444-555555555562","email":"erin","enable":true},
+						{"id":"11111111-2222-3333-4444-555555555563","email":"frank","enable":true}]}`})
+			},
+		} {
+			t.Run(pathName+" with a core "+name, func(t *testing.T) {
+				askedOnce(t, test.start, path, test.outOfStep)
+			})
+		}
 	}
 }
 
-func askedOnce(t *testing.T, start func(t *testing.T) *fakeCore, outOfStep bool) {
+func askedOnce(t *testing.T, start func(t *testing.T) *fakeCore, path func(service *InboundService, inbound *model.Inbound) (bool, error), outOfStep bool) {
 	inbound := seedEditInbound(t)
 	db := database.GetDB()
-	settings := `{"clients":[{"id":"` + editTestID + `","email":"alice","enable":true},
-		{"id":"11111111-2222-3333-4444-555555555557","email":"bob","enable":true},
-		{"id":"11111111-2222-3333-4444-555555555558","email":"carol","enable":true}],"decryption":"none"}`
+	settings := `{"clients":[{"id":"` + editTestID + `","email":"alice","enable":true,"reset":1,"expiryTime":1},
+		{"id":"11111111-2222-3333-4444-555555555557","email":"bob","enable":true,"reset":1,"expiryTime":1},
+		{"id":"11111111-2222-3333-4444-555555555558","email":"carol","enable":true,"reset":1,"expiryTime":1}],"decryption":"none"}`
 	if err := db.Model(inbound).Update("settings", settings).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -945,12 +966,46 @@ func askedOnce(t *testing.T, start func(t *testing.T) *fakeCore, outOfStep bool)
 		isNeedXrayRestart.Store(false)
 	})
 	isCoreOutOfStep.Store(false)
-	if needRestart, err := (&InboundService{}).ResetAllClientTraffics(-1); err != nil || !needRestart {
+	if needRestart, err := path(&InboundService{}, inbound); err != nil || !needRestart {
 		t.Fatalf("needRestart = %v, err = %v", needRestart, err)
 	}
 	fake.mu.Lock()
 	defer fake.mu.Unlock()
 	if same := (&xray.Config{}); fake.lists != 1 || coreDiffers(same, same) != outOfStep {
+		t.Errorf("asked %v times, differs = %v", fake.lists, coreDiffers(same, same))
+	}
+}
+
+// What the core answers about one inbound says nothing about another.
+func TestCoreIsAskedAboutEachInbound(t *testing.T) {
+	inbound := seedEditInbound(t)
+	db := database.GetDB()
+	other := &model.Inbound{UserId: 1, Port: 1002, Tag: "inbound-1002", Protocol: model.VLESS, Enable: true,
+		Settings:       `{"clients":[{"id":"11111111-2222-3333-4444-555555555559","email":"zed","enable":true}],"decryption":"none"}`,
+		StreamSettings: `{"network":"tcp","security":"none"}`, Sniffing: `{"enabled":false}`}
+	if err := db.Create(other).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&xray.ClientTraffic{InboundId: other.Id, Email: "zed"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(xray.ClientTraffic{}).Where("inbound_id IN ?", []int{inbound.Id, other.Id}).Update("enable", false).Error; err != nil {
+		t.Fatal(err)
+	}
+	// the core has the first inbound and refuses its client, and is without the second
+	fake := startFakeCore(t, map[string][]string{inbound.Tag: {}})
+	fake.noUser = errors.New("User already exists.")
+	t.Cleanup(func() {
+		isCoreOutOfStep.Store(false)
+		isNeedXrayRestart.Store(false)
+	})
+	isCoreOutOfStep.Store(false)
+	if needRestart, err := (&InboundService{}).ResetAllClientTraffics(-1); err != nil || !needRestart {
+		t.Fatalf("needRestart = %v, err = %v", needRestart, err)
+	}
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	if same := (&xray.Config{}); fake.lists != 2 || !coreDiffers(same, same) {
 		t.Errorf("asked %v times, differs = %v", fake.lists, coreDiffers(same, same))
 	}
 }

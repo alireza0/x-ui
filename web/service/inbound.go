@@ -492,16 +492,17 @@ func (s *InboundService) addToCore(tx *gorm.DB, inbound model.Inbound) error {
 // addUserToCore adds a user to an inbound of the running core. Where that fails
 // because the core is without an enabled inbound, as with one that addToCore
 // left out, it asks for a restart that is not skipped: the core may have been
-// started with the very config that this user leads back to. The core is asked
-// about an inbound once for all the users that share asked, which holds the
-// tags asked about and may be nil for a single user.
+// started with the very config that this user leads back to. A core that does
+// not say whether it has the inbound is taken to be without it. The core is
+// asked about an inbound once for all the users that share asked, which holds
+// the tags asked about and may be nil for a single user.
 func addUserToCore(api *xray.XrayAPI, inbound *model.Inbound, user map[string]interface{}, asked map[string]bool) error {
 	err := api.AddUser(string(inbound.Protocol), inbound.Tag, user)
 	if err != nil && inbound.Enable && !asked[inbound.Tag] {
 		if asked != nil {
 			asked[inbound.Tag] = true
 		}
-		if has, askErr := api.HasInbound(inbound.Tag); askErr == nil && !has {
+		if has, askErr := api.HasInbound(inbound.Tag); askErr != nil || !has {
 			restartOutOfStep()
 		}
 	}
