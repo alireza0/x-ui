@@ -18,6 +18,10 @@
    <img src="https://nowpayments.io/images/embeds/donation-button-black.svg" alt="Crypto donation button by NOWPayments">
 </a>
 
+## Documentation
+
+Guides for installation, inbounds, routing, subscription and security: **[docs.alireza0.dev](https://docs.alireza0.dev/docs/x-ui/)** | [فارسی](https://docs.alireza0.dev/fa/docs/x-ui/)
+
 ## Quick Overview
 | Features                               |      Enable?       |
 | -------------------------------------- | :----------------: |
