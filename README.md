@@ -171,7 +171,7 @@ update to latest version
    ```sh
     cd x-ui
     docker compose down
-    docker compose pull x-ui
+    docker compose pull xui
     docker compose up -d
    ```
 
@@ -252,7 +252,7 @@ The table below is a quick reference for the same endpoints.
 
 ### Usage
 
-- `/login` with `PUSH` user data: `{username: '', password: ''}` for login
+- `/login` with `POST` user data: `{username: '', password: ''}` for login
 - `/xui/API/inbounds` base for following actions:
 
 | Method | Path                               | Action                                    |
@@ -262,7 +262,7 @@ The table below is a quick reference for the same endpoints.
 | `POST` | `"/add"`                           | Add inbound                               |
 | `POST` | `"/del/:id"`                       | Delete inbound                            |
 | `POST` | `"/update/:id"`                    | Update inbound                            |
-| `POST` | `"/addClient/"`                    | Add client to inbound                     |
+| `POST` | `"/addClient"`                     | Add client to inbound                     |
 | `POST` | `"/:id/delClient/:clientId"`       | Delete client by clientId\*               |
 | `POST` | `"/updateClient/:clientId"`        | Update client by clientId\*               |
 | `GET`  | `"/getClientTraffics/:email"`      | Get client's traffic                      |
@@ -320,8 +320,10 @@ The table below is a quick reference for the same endpoints.
 | `GET`  | `"/getNewX25519Cert"`              | Get new x25519 cert                       |
 | `GET`  | `"/getNewmldsa65"`                 | Get new mldsa65                           |
 | `POST` | `"/getNewEchCert"`                 | Get new ech cert                          |
+| `POST` | `"/getNewSelfSignedCert"`          | Get new self-signed cert                  |
 | `POST` | `"/getCertHash"`                   | Get hash for provided cert                |
 | `POST` | `"/getTlsPing"`                    | Get hash by TLS ping                      |
+| `POST` | `"/getMinecraftProfile"`           | Get a Minecraft profile                   |
 | `POST` | `"/importDB"`                      | Import database to x-ui                   |
 | `POST` | `"/stopXrayService"`               | Stop xray service                         |
 | `POST` | `"/restartXrayService"`            | Restart xray service                      |
@@ -360,7 +362,7 @@ The admin management script has a built-in SSL certificate application for Cloud
 - Cloudflare Global API Key
 - The domain name has been resolved to the current server through cloudflare
 
-**Step 1:** Run the`x-ui`command on the server's terminal and then choose `17`. Then enter the information as requested.
+**Step 1:** Run the `x-ui` command on the server's terminal and then choose `19`. Then enter the information as requested.
 
 
 ### Certbot
