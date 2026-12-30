@@ -16,6 +16,8 @@ class AllSetting {
         this.tgBotEnable = false;
         this.tgBotToken = "";
         this.tgBotChatId = "";
+        this.tgBotProxy = "";
+        this.tgBotNotifyOnly = false;
         this.tgRunTime = "@daily";
         this.tgBotBackup = false;
         this.tgBotLoginNotify = false;
@@ -36,6 +38,7 @@ class AllSetting {
         this.subJsonURI = "";
         this.subJsonMux = "";
         this.subJsonRules = "";
+        this.globalReset = "";
         this.ipBlockAfterRemove = false;
 
         this.timeLocation = "Asia/Tehran";
