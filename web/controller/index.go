@@ -23,10 +23,11 @@ type IndexController struct {
 	settingService service.SettingService
 	userService    service.UserService
 	tgbot          service.Tgbot
+	loginLimiter   *loginLimiter
 }
 
 func NewIndexController(g *gin.RouterGroup) *IndexController {
-	a := &IndexController{}
+	a := &IndexController{loginLimiter: newLoginLimiter(5, 5*time.Minute)}
 	a.initRouter(g)
 	return a
 }
@@ -61,16 +62,32 @@ func (a *IndexController) login(c *gin.Context) {
 		return
 	}
 
+	// Throttle password guessing per (client IP, username). The IP is the TCP
+	// peer, not X-Forwarded-For, which an attacker could rotate to bypass it.
+	limitKey := loginLimitKey(remoteAddrIP(c), form.Username)
+	if a.loginLimiter != nil && !a.loginLimiter.allowed(limitKey) {
+		logger.Warningf("login rate limited for user \"%s\" from %s", template.HTMLEscapeString(form.Username), remoteAddrIP(c))
+		pureJsonMsg(c, http.StatusTooManyRequests, false, I18nWeb(c, "pages.login.toasts.wrongUsernameOrPassword"))
+		return
+	}
+
 	user := a.userService.CheckUser(form.Username, form.Password)
 	timeStr := time.Now().Format("2006-01-02 15:04:05")
 	safeUser := template.HTMLEscapeString(form.Username)
-	safePass := template.HTMLEscapeString(form.Password)
 	if user == nil {
-		logger.Infof("wrong username or password: \"%s\" \"%s\"", safeUser, safePass)
+		if a.loginLimiter != nil {
+			a.loginLimiter.recordFailure(limitKey)
+		}
+		// Never log the attempted password: it may be the real one mistyped,
+		// and logs are widely copied into backups and bug reports.
+		logger.Infof("wrong username or password: \"%s\" from %s", safeUser, remoteAddrIP(c))
 		a.tgbot.UserLoginNotify(safeUser, getRemoteIp(c), timeStr, 0)
 		pureJsonMsg(c, http.StatusOK, false, I18nWeb(c, "pages.login.toasts.wrongUsernameOrPassword"))
 		return
 	} else {
+		if a.loginLimiter != nil {
+			a.loginLimiter.recordSuccess(limitKey)
+		}
 		logger.Infof("%s Successful Login ,Ip Address: %s\n", safeUser, getRemoteIp(c))
 		a.tgbot.UserLoginNotify(safeUser, getRemoteIp(c), timeStr, 1)
 	}
